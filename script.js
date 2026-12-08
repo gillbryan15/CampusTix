@@ -30,7 +30,14 @@ const ICONS = {
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
-  alert: '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>'
+  alert: '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  folderOpen: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  clipboard: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+  pie: '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'
 };
 const ic = (name, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
@@ -115,6 +122,13 @@ async function init() {
       S.events = seed().events;
     }
   }
+  const initial = parseHash(window.location.hash);
+  role = initial.role;
+  tab = initial.tab;
+  prog.eventId = initial.eventId;
+  prog.folder = initial.folder;
+  syncRoleButtons();
+  syncHistory(true);
   render();
   setInterval(poll, 2000);
 }
@@ -124,6 +138,27 @@ let role = 'p', tab = 'home', view = null;
 let q = '';
 let bFilter = { date: '', time: 'all', type: 'all', cert: 'all' };
 let sq = '', F = { cat: 'all', st: 'all', sort: 'name', group: true };
+let prog = { eventId: null, folder: null, q: '' };
+let attFilter = { q: '', st: 'all' };
+let dashView = { limit: 6, page: 1 };
+
+function setDashLimit(limit) {
+  dashView.limit = limit === 'all' ? 'all' : Number(limit);
+  dashView.page = 1;
+  render();
+}
+
+function setDashPage(page) {
+  dashView.page = Math.max(1, page);
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+const SUBFOLDERS = [
+  { key: 'overview', label: 'Overview', icon: 'pie', desc: 'Capacity fill, attendance rate, category breakdown, and ticket revenue.' },
+  { key: 'participants', label: 'Participants', icon: 'users', desc: 'Searchable attendee roster, category grouping, and CSV export.' },
+  { key: 'attendance', label: 'Attendance & Check-in', icon: 'clipboard', desc: 'QR scanner, manual ticket code check-in, and live attendance log.' }
+];
 
 const fmt = d => new Date(d).toLocaleString('en-MY', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const fmtTime = d => new Date(d).toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit' });
@@ -173,6 +208,7 @@ topSearchInput.addEventListener('input', e => {
   }
   if (tab !== 'browse') {
     tab = 'browse';
+    syncHistory();
     render();
     const el = $('#top-search');
     if (el) { el.value = q; el.focus(); }
@@ -186,7 +222,7 @@ $('#top-search-form').addEventListener('submit', e => {
   e.preventDefault();
   q = topSearchInput.value;
   if (role !== 'p') setRole('p', 'browse');
-  else if (tab !== 'browse') { tab = 'browse'; render(); }
+  else if (tab !== 'browse') { tab = 'browse'; syncHistory(); render(); }
   else refreshBrowseList();
 });
 
@@ -245,16 +281,93 @@ function modalHeader(title, subtitle, id = 'modal-title') {
   return `<div class="modal-head"><div><h2 id="${id}">${title}</h2>${subtitle ? `<div class="mut" style="margin-top:3px">${subtitle}</div>` : ''}</div><button type="button" class="modal-close" onclick="closeModal()" aria-label="Close dialog">${ic('x', 18)}</button></div>`;
 }
 
-/* ---------- Role Switcher & Navigation ---------- */
+/* ---------- Role Switcher, History & Navigation ---------- */
+function syncRoleButtons() {
+  $('#rp').className = role === 'p' ? 'on' : '';
+  $('#rp').setAttribute('aria-pressed', String(role === 'p'));
+  $('#ro').className = role === 'o' ? 'on' : '';
+  $('#ro').setAttribute('aria-pressed', String(role === 'o'));
+}
+
+function safeDecode(s) {
+  try { return decodeURIComponent(s); } catch (e) { return s; }
+}
+
+function buildHash() {
+  if (role === 'p') {
+    if (tab === 'browse') return '#browse';
+    if (tab === 'tickets') return '#tickets';
+    return '#home';
+  }
+  if (tab === 'progress') {
+    if (prog.eventId && prog.folder) {
+      return '#organizer/progress/' + encodeURIComponent(prog.eventId) + '/' + encodeURIComponent(prog.folder);
+    }
+    if (prog.eventId) return '#organizer/progress/' + encodeURIComponent(prog.eventId);
+    return '#organizer/progress';
+  }
+  return '#organizer/events';
+}
+
+function parseHash(hash) {
+  const raw = String(hash || '').replace(/^#\/?/, '');
+  if (!raw || raw === 'home') return { role: 'p', tab: 'home', eventId: null, folder: null };
+  const parts = raw.split('/').map(safeDecode);
+  if (parts[0] === 'browse') return { role: 'p', tab: 'browse', eventId: null, folder: null };
+  if (parts[0] === 'tickets') return { role: 'p', tab: 'tickets', eventId: null, folder: null };
+  if (parts[0] === 'organizer') {
+    if (parts[1] === 'progress') {
+      const eventId = parts[2] || null;
+      const folder = eventId && parts[3] && SUBFOLDERS.some(x => x.key === parts[3]) ? parts[3] : null;
+      return { role: 'o', tab: 'progress', eventId, folder };
+    }
+    return { role: 'o', tab: 'dash', eventId: null, folder: null };
+  }
+  return { role: 'p', tab: 'home', eventId: null, folder: null };
+}
+
+function syncHistory(replace = false) {
+  const nextHash = buildHash();
+  const state = { role, tab, eventId: prog.eventId, folder: prog.folder };
+  if (replace) history.replaceState(state, '', nextHash);
+  else if (window.location.hash !== nextHash) history.pushState(state, '', nextHash);
+}
+
+function applyRoute(route, fromPop = false) {
+  const r = (route && route.role && route.tab) ? route : parseHash(window.location.hash);
+  const nextEventId = r.eventId || null;
+  const switchingEvent = nextEventId !== prog.eventId;
+  role = r.role;
+  tab = r.tab;
+  view = null;
+  prog.eventId = nextEventId;
+  prog.folder = r.folder || null;
+  if (switchingEvent) {
+    sq = '';
+    F = { cat: 'all', st: 'all', sort: 'name', group: true };
+    attFilter = { q: '', st: 'all' };
+  }
+  syncRoleButtons();
+  if (fromPop && $('#ov').classList.contains('on')) closeModal();
+  closeNav();
+  render();
+  if (fromPop) window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+window.addEventListener('popstate', e => {
+  const route = (e.state && e.state.role && e.state.tab) ? e.state : parseHash(window.location.hash);
+  applyRoute(route, true);
+});
+
 function setRole(next, targetTab) {
   role = next;
   tab = targetTab || (next === 'p' ? 'home' : 'dash');
   view = null;
-  $('#rp').className = next === 'p' ? 'on' : '';
-  $('#rp').setAttribute('aria-pressed', String(next === 'p'));
-  $('#ro').className = next === 'o' ? 'on' : '';
-  $('#ro').setAttribute('aria-pressed', String(next === 'o'));
+  prog = { eventId: null, folder: null, q: '' };
+  attFilter = { q: '', st: 'all' };
+  syncRoleButtons();
   closeNav();
+  syncHistory();
   render();
 }
 $('#rp').onclick = () => setRole('p');
@@ -264,9 +377,47 @@ $('#brand-home').onclick = () => setRole('p', 'home');
 function goTab(k) {
   tab = k;
   view = null;
+  if (k === 'progress') prog = { eventId: null, folder: null, q: '' };
   closeNav();
+  syncHistory();
   render();
   window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function openEventFolder(eventId, folder = null) {
+  const switchingEvent = prog.eventId !== eventId;
+  role = 'o';
+  tab = 'progress';
+  view = null;
+  prog.eventId = eventId;
+  prog.folder = folder;
+  if (switchingEvent) {
+    sq = '';
+    F = { cat: 'all', st: 'all', sort: 'name', group: true };
+    attFilter = { q: '', st: 'all' };
+  }
+  syncRoleButtons();
+  closeNav();
+  syncHistory();
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function goProgRoot() {
+  prog.eventId = null;
+  prog.folder = null;
+  syncHistory();
+  render();
+}
+
+function goProgUp() {
+  if (prog.folder) {
+    prog.folder = null;
+    syncHistory();
+    render();
+  } else {
+    goProgRoot();
+  }
 }
 
 function myTicketsList() {
@@ -280,11 +431,19 @@ function currentTitle() {
     if (tab === 'browse') return 'Browse Events';
     return 'My Tickets';
   }
-  if (view) {
-    const e = ev(view);
-    return e ? e.title : 'Event';
+  if (tab === 'progress') {
+    if (prog.eventId) {
+      const e = ev(prog.eventId);
+      const title = e ? e.title : 'Event';
+      if (prog.folder) {
+        const sf = SUBFOLDERS.find(x => x.key === prog.folder);
+        return `Event Progress / ${title} / ${sf ? sf.label : prog.folder}`;
+      }
+      return `Event Progress / ${title}`;
+    }
+    return 'Event Progress';
   }
-  return 'Organizer Workspace';
+  return 'My Events';
 }
 
 function render(fromPoll = false) {
@@ -299,17 +458,20 @@ function render(fromPoll = false) {
         ['tickets', 'My tickets', 'ticket', ticketCount]
       ]
     : [
-        ['dash', 'My events', 'calendar', S.events.length]
+        ['dash', 'My events', 'calendar', S.events.length],
+        ['progress', 'Event Progress', 'chart', null]
       ];
 
   $('#tabs').innerHTML = T.map(([k, l, icon, count]) =>
-    `<button type="button" class="side-tab ${tab === k && !view ? 'on' : ''}" aria-current="${tab === k && !view ? 'page' : 'false'}" onclick="goTab('${k}')">
+    `<button type="button" class="side-tab ${tab === k ? 'on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" onclick="goTab('${k}')">
       <span class="side-tab-l">${ic(icon, 16)}<span>${l}</span></span>
       ${count !== null ? `<span class="tab-count">${count}</span>` : ''}
     </button>`
   ).join('');
 
-  $('#topbar-title').textContent = currentTitle();
+  const pageTitle = currentTitle();
+  $('#topbar-title').textContent = pageTitle;
+  document.title = pageTitle + ' — CampusTix';
   $('#top-search-form').style.display = role === 'p' ? '' : 'none';
   if ($('#top-search').value !== q && document.activeElement !== $('#top-search')) {
     $('#top-search').value = q;
@@ -317,7 +479,7 @@ function render(fromPoll = false) {
 
   $('#main').innerHTML = role === 'p'
     ? (tab === 'home' ? landing() : tab === 'browse' ? browse() : tickets())
-    : (view ? detail() : dash());
+    : (tab === 'progress' ? progressExplorer() : dash());
 
   if (activeId) {
     const el = document.getElementById(activeId);
@@ -532,7 +694,7 @@ function eventMediaHtml(e, badgeHtml) {
   const inner = e.image
     ? `<img src="${esc(e.image)}" alt="${esc(e.title)}" loading="lazy" onerror="mediaFallback(this)">`
     : `<div class="media-placeholder">${ic('image', 22)}<span>Event image</span></div>`;
-  return `<div class="event-media">${inner}<div class="media-badges">${badgeHtml}</div></div>`;
+  return `<div class="event-media">${inner}${badgeHtml ? `<div class="media-badges">${badgeHtml}</div>` : ''}</div>`;
 }
 
 function card(e) {
@@ -812,57 +974,100 @@ function tickets() {
    ORGANIZER SCREENS
    ========================================================= */
 function dash() {
-  const totalRegs = S.regs.length;
-  const totalIn = S.regs.filter(r => r.in).length;
-  const rate = totalRegs ? Math.round((totalIn / totalRegs) * 100) : 0;
+  const total = S.events.length;
+  const perPage = dashView.limit === 'all' ? Math.max(1, total) : dashView.limit;
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  dashView.page = Math.min(Math.max(1, dashView.page), totalPages);
+  const startIdx = dashView.limit === 'all' ? 0 : (dashView.page - 1) * perPage;
+  const shown = dashView.limit === 'all' ? S.events : S.events.slice(startIdx, startIdx + perPage);
+  const rangeText = total
+    ? (dashView.limit === 'all'
+      ? `Showing all ${total} event${total === 1 ? '' : 's'}`
+      : `Showing ${startIdx + 1}–${startIdx + shown.length} of ${total} events`)
+    : 'No events';
 
   return `
     <section class="page-head">
       <div>
         <h1>My Events</h1>
-        <p>Manage listings, categories, and door check-in.</p>
+        <p>Manage event listings and categories. Open Event Progress for stats and check-in.</p>
       </div>
       <button type="button" class="btn" onclick="eventForm()">${ic('plus', 16)}<span>Create event</span></button>
     </section>
 
-    <div class="stats">
-      <div class="stat"><div class="stat-label">Events</div><b>${S.events.length}</b></div>
-      <div class="stat"><div class="stat-label">Registered</div><b>${totalRegs}</b></div>
-      <div class="stat"><div class="stat-label">Checked in</div><b>${totalIn}</b></div>
-      <div class="stat"><div class="stat-label">Attendance</div><b>${rate}%</b></div>
-    </div>
-
-    ${S.events.length ? `<div class="grid">${S.events.map(e => {
-      const R = S.regs.filter(r => r.eid === e.id);
-      const A = R.filter(r => r.in).length;
-      const fillPct = Math.min(100, Math.round((R.length / Math.max(1, e.cap)) * 100));
-      const badges = (e.cert ? `<span class="pill overlay">${ic('award', 13)} Certificate</span>` : '<span></span>') + `<span class="pill overlay">${priceLabel(e)}</span>`;
-      return `<article class="card">
-        ${eventMediaHtml(e, badges)}
-        <div class="cb">
-          <h3>${esc(e.title)}</h3>
-          <div class="meta-list">
-            <div class="meta-item">${ic('calendar', 14)}<span>${fmt(e.date)}</span></div>
-            <div class="meta-item">${ic('pin', 14)}<span>${esc(e.venue)}</span></div>
-          </div>
-          <div class="cap-block">
-            <div class="cap-head"><span>${R.length}/${e.cap} registered</span><strong>${A} checked in</strong></div>
-            <div class="progress" aria-hidden="true"><div class="progress-fill ${fillPct >= 100 ? 'full' : ''}" style="width:${fillPct}%"></div></div>
-          </div>
-          <div class="row card-foot">
-            <button type="button" class="btn sm" onclick="view='${e.id}';sq='';F={cat:'all',st:'all',sort:'name',group:true};render()">${ic('users', 15)}<span>Participants</span></button>
-            <div style="display:flex;gap:6px">
-              <button type="button" class="btn ghost sm" onclick="eventForm('${e.id}')">${ic('edit', 14)}<span>Edit</span></button>
-              <button type="button" class="btn ghost sm red" onclick="confirmDelete('${e.id}')" aria-label="Delete ${esc(e.title)}">${ic('trash', 14)}</button>
-            </div>
+    ${total ? `
+      <div class="dash-toolbar">
+        <span class="dir-count">${rangeText}</span>
+        <div class="dash-view-ctrl">
+          <span class="dash-view-label">Show</span>
+          <div class="att-pills" role="group" aria-label="Events per page">
+            <button type="button" class="att-pill ${dashView.limit === 3 ? 'on' : ''}" aria-pressed="${dashView.limit === 3}" onclick="setDashLimit(3)">3</button>
+            <button type="button" class="att-pill ${dashView.limit === 6 ? 'on' : ''}" aria-pressed="${dashView.limit === 6}" onclick="setDashLimit(6)">6</button>
+            <button type="button" class="att-pill ${dashView.limit === 'all' ? 'on' : ''}" aria-pressed="${dashView.limit === 'all'}" onclick="setDashLimit('all')">All</button>
           </div>
         </div>
-      </article>`;
-    }).join('')}</div>` : `<div class="empty">
+      </div>
+
+      <div class="grid">${shown.map(e => `
+        <article class="card">
+          ${eventMediaHtml(e, '')}
+          <div class="cb">
+            <h3>${esc(e.title)}</h3>
+            <div class="meta-list">
+              <div class="meta-item">${ic('calendar', 14)}<span>${fmt(e.date)}</span></div>
+              <div class="meta-item">${ic('pin', 14)}<span>${esc(e.venue)}</span></div>
+            </div>
+            <div class="row card-foot">
+              <button type="button" class="btn sm" onclick="openEventFolder('${e.id}', 'participants')">${ic('users', 15)}<span>Participants</span></button>
+              <button type="button" class="btn ghost sm icon-btn" onclick="eventSettings('${e.id}')" aria-label="Manage ${esc(e.title)}" title="Manage event">${ic('settings', 16)}</button>
+            </div>
+          </div>
+        </article>
+      `).join('')}</div>
+
+      ${dashView.limit !== 'all' && totalPages > 1 ? `
+        <div class="dash-pager">
+          <button type="button" class="btn ghost sm" ${dashView.page <= 1 ? 'disabled' : ''} onclick="setDashPage(${dashView.page - 1})">Previous</button>
+          <span>Page ${dashView.page} of ${totalPages}</span>
+          <button type="button" class="btn ghost sm" ${dashView.page >= totalPages ? 'disabled' : ''} onclick="setDashPage(${dashView.page + 1})">Next</button>
+        </div>` : ''}
+    ` : `<div class="empty">
       <h3>No events yet</h3>
       <p>Create your first event to start accepting registrations.</p>
       <button type="button" class="btn sm" onclick="eventForm()">${ic('plus', 15)}<span>Create event</span></button>
     </div>`}`;
+}
+
+function eventSettings(id) {
+  const e = ev(id);
+  if (!e) return;
+  const regCount = S.regs.filter(r => r.eid === id).length;
+  open(`
+    ${modalHeader('Manage event', esc(e.title))}
+    <div class="summary-box">
+      <div class="summary-row"><span>Date</span><span>${fmt(e.date)}</span></div>
+      <div class="summary-row"><span>Venue</span><span>${esc(e.venue)}</span></div>
+      <div class="summary-row"><span>Price</span><span>${priceLabel(e)}</span></div>
+      <div class="summary-row"><span>Capacity</span><span>${regCount} / ${e.cap}</span></div>
+      <div class="summary-row"><span>Certificate</span><span>${e.cert ? 'Included' : 'None'}</span></div>
+    </div>
+    <div class="settings-actions">
+      <div class="settings-box">
+        <div>
+          <h3>Edit event</h3>
+          <p>Update title, schedule, venue, cover image, categories, or capacity.</p>
+        </div>
+        <button type="button" class="btn sm" onclick="eventForm('${e.id}')">${ic('edit', 14)}<span>Edit</span></button>
+      </div>
+      <div class="settings-box danger">
+        <div>
+          <h3>Delete event</h3>
+          <p>Permanently remove this event${regCount ? ` and its ${regCount} registration${regCount === 1 ? '' : 's'}` : ''}.</p>
+        </div>
+        <button type="button" class="btn danger sm" onclick="confirmDelete('${e.id}')">${ic('trash', 14)}<span>Delete</span></button>
+      </div>
+    </div>
+  `, 'modal-title');
 }
 
 function catRow(c) {
@@ -1082,13 +1287,18 @@ function confirmDelete(id) {
 function del(id) {
   S.events = S.events.filter(e => e.id !== id);
   S.regs = S.regs.filter(r => r.eid !== id);
+  if (prog.eventId === id) {
+    prog.eventId = null;
+    prog.folder = null;
+    syncHistory(true);
+  }
   closeModal();
   save();
   render();
   toast('Event deleted');
 }
 
-/* ---------- Organizer Event Detail & Attendance ---------- */
+/* ---------- Organizer Event Progress Directory Explorer ---------- */
 const SORTS = {
   name: ['Name A–Z', (a, b) => a.name.localeCompare(b.name)],
   namez: ['Name Z–A', (a, b) => b.name.localeCompare(a.name)],
@@ -1144,53 +1354,254 @@ function detailBodyHtml(e) {
 
 function updatePartSearch(val) {
   sq = val;
-  const e = ev(view);
+  const e = ev(prog.eventId);
   const box = $('#part-list');
   if (e && box) box.innerHTML = detailBodyHtml(e);
 }
 
-function detail() {
-  const e = ev(view);
-  if (!e) { view = null; return dash(); }
-  const all = S.regs.filter(r => r.eid === e.id);
-  const A = all.filter(r => r.in).length;
-  const sales = all.reduce((s, r) => s + (r.paid ? (r.price ?? e.price) : 0), 0);
-  const names = [...new Set([...catsOf(e).map(c => c.name), ...all.map(rc)])];
-  const sel = (k, label, opts) => `<select aria-label="${label}" onchange="F.${k}=this.value;render()">${opts.map(([v, l]) => `<option value="${esc(v)}" ${F[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+function updateProgSearch(val) {
+  prog.q = val;
+  const box = $('#prog-folders');
+  if (box) box.innerHTML = progFoldersHtml();
+  const cnt = $('#prog-folder-count');
+  if (cnt) {
+    const matching = filteredProgEvents().length;
+    cnt.textContent = `${matching} event folder${matching === 1 ? '' : 's'}`;
+  }
+}
+
+function filteredProgEvents() {
+  const term = prog.q.trim().toLowerCase();
+  if (!term) return S.events;
+  return S.events.filter(e =>
+    (e.title + ' ' + e.venue + ' ' + (e.desc || '')).toLowerCase().includes(term)
+  );
+}
+
+function progFoldersHtml() {
+  const list = filteredProgEvents();
+  if (!S.events.length) {
+    return `<div class="empty">
+      <h3>No event folders yet</h3>
+      <p>Create an event in My Events to inspect its progress directory.</p>
+      <button type="button" class="btn sm" onclick="goTab('dash')">Go to My Events</button>
+    </div>`;
+  }
+  if (!list.length) {
+    return `<div class="empty">
+      <h3>No folders match "${esc(prog.q)}"</h3>
+      <p>Clear the folder filter to view all ${S.events.length} events.</p>
+      <button type="button" class="btn ghost sm" onclick="prog.q='';render()">Clear search</button>
+    </div>`;
+  }
+  return `<div class="folder-grid">${list.map(e => {
+    const R = S.regs.filter(r => r.eid === e.id);
+    const A = R.filter(r => r.in).length;
+    const fillPct = Math.min(100, Math.round((R.length / Math.max(1, e.cap)) * 100));
+    const attPct = R.length ? Math.round((A / R.length) * 100) : 0;
+    return `<button type="button" class="folder-card" onclick="openEventFolder('${e.id}', null)">
+      <div class="folder-head">
+        <span class="folder-ic" aria-hidden="true">${ic('folder', 20)}</span>
+        <span class="pill">3 folders</span>
+      </div>
+      <div class="folder-title">${esc(e.title)}</div>
+      <div class="meta-list">
+        <div class="meta-item">${ic('calendar', 14)}<span>${fmt(e.date)}</span></div>
+        <div class="meta-item">${ic('pin', 14)}<span>${esc(e.venue)}</span></div>
+      </div>
+      <div class="folder-foot">
+        <div class="cap-head"><span>${R.length} / ${e.cap} registered</span><strong>${A} checked in (${attPct}%)</strong></div>
+        <div class="progress" aria-hidden="true"><div class="progress-fill ${fillPct >= 100 ? 'full' : ''}" style="width:${fillPct}%"></div></div>
+      </div>
+    </button>`;
+  }).join('')}</div>`;
+}
+
+function progBreadcrumb(e, folderObj) {
+  return `<div class="dir-top-row">
+    <div class="dir-bar">
+      <div class="dir-crumbs">
+        <nav class="crumb-trail" aria-label="Directory path">
+          <button type="button" class="crumb-btn" onclick="goProgRoot()">Event Progress</button>
+          ${e ? `<span class="crumb-sep" aria-hidden="true">${ic('chevronRight', 14)}</span>
+            ${folderObj
+              ? `<button type="button" class="crumb-btn" onclick="openEventFolder('${e.id}', null)">${esc(e.title)}</button>`
+              : `<span class="crumb-current" aria-current="location">${esc(e.title)}</span>`}` : ''}
+          ${folderObj ? `<span class="crumb-sep" aria-hidden="true">${ic('chevronRight', 14)}</span>
+            <span class="crumb-current" aria-current="location">${esc(folderObj.label)}</span>` : ''}
+        </nav>
+      </div>
+      ${e && folderObj ? `<div class="dir-siblings" role="navigation" aria-label="Event subfolders">
+        ${SUBFOLDERS.map(sf => `<button type="button" class="dir-sib ${sf.key === folderObj.key ? 'on' : ''}" onclick="openEventFolder('${e.id}', '${sf.key}')">${ic(sf.icon, 13)}<span>${esc(sf.label)}</span></button>`).join('')}
+      </div>` : ''}
+    </div>
+    <button type="button" class="circle-back-btn" onclick="goProgUp()" aria-label="Go back" title="Go back">${ic('back', 18)}</button>
+  </div>`;
+}
+
+function progressRoot() {
+  const totalRegs = S.regs.length;
+  const totalIn = S.regs.filter(r => r.in).length;
+  const rate = totalRegs ? Math.round((totalIn / totalRegs) * 100) : 0;
+  const matching = filteredProgEvents().length;
 
   return `
-    <div style="margin-bottom:14px">
-      <button type="button" class="btn ghost sm" onclick="view=null;render()">${ic('back', 15)}<span>All events</span></button>
+    <section class="page-head">
+      <div>
+        <h1>Event Progress</h1>
+        <p>Open an event folder to inspect overview metrics, participant lists, and check-in attendance.</p>
+      </div>
+    </section>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Events</div><b>${S.events.length}</b></div>
+      <div class="stat"><div class="stat-label">Registered</div><b>${totalRegs}</b></div>
+      <div class="stat"><div class="stat-label">Checked in</div><b>${totalIn}</b></div>
+      <div class="stat"><div class="stat-label">Attendance</div><b>${rate}%</b></div>
     </div>
+
+    <div class="dir-toolbar">
+      <div class="dir-count" id="prog-folder-count">${matching} event folder${matching === 1 ? '' : 's'}</div>
+      <div class="search-wrap" style="max-width:300px">
+        <span class="search-ic">${ic('search', 16)}</span>
+        <input id="prog-q" type="search" placeholder="Filter event folders…" aria-label="Filter event folders" value="${esc(prog.q)}" oninput="updateProgSearch(this.value)">
+      </div>
+    </div>
+
+    <div id="prog-folders">${progFoldersHtml()}</div>`;
+}
+
+function progressEventDir(e) {
+  const all = S.regs.filter(r => r.eid === e.id);
+  const A = all.filter(r => r.in).length;
+  const fillPct = Math.min(100, Math.round((all.length / Math.max(1, e.cap)) * 100));
+  const sales = all.reduce((s, r) => s + (r.paid ? (r.price ?? e.price) : 0), 0);
+  const badges = {
+    overview: `${fillPct}% filled · ${rmMoney(sales)}`,
+    participants: `${all.length} registered`,
+    attendance: `${A} / ${all.length} checked in`
+  };
+
+  return `
+    ${progBreadcrumb(e, null)}
+
+    <section class="dir-event-head">
+      <div class="dir-event-meta">
+        <span class="folder-ic lg" aria-hidden="true">${ic('folderOpen', 22)}</span>
+        <div>
+          <h1>${esc(e.title)}</h1>
+          <p>${fmt(e.date)} · ${esc(e.venue)}${e.cert ? ' · Certificate included' : ''}</p>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn ghost sm" onclick="eventForm('${e.id}')">${ic('edit', 14)}<span>Edit event</span></button>
+      </div>
+    </section>
+
+    <div class="folder-grid sub">
+      ${SUBFOLDERS.map(sf => `
+        <button type="button" class="folder-card sub-folder" onclick="openEventFolder('${e.id}', '${sf.key}')">
+          <div class="folder-head">
+            <span class="folder-ic" aria-hidden="true">${ic(sf.icon, 19)}</span>
+            <span class="pill brand">${esc(badges[sf.key])}</span>
+          </div>
+          <div class="folder-title">${esc(sf.label)}</div>
+          <p class="folder-desc">${esc(sf.desc)}</p>
+        </button>
+      `).join('')}
+    </div>`;
+}
+
+function renderOverviewFolder(e, sf) {
+  const all = S.regs.filter(r => r.eid === e.id);
+  const A = all.filter(r => r.in).length;
+  const pendingCount = all.length - A;
+  const fillPct = Math.min(100, Math.round((all.length / Math.max(1, e.cap)) * 100));
+  const attPct = all.length ? Math.round((A / all.length) * 100) : 0;
+  const sales = all.reduce((s, r) => s + (r.paid ? (r.price ?? e.price) : 0), 0);
+
+  const catMap = new Map();
+  catsOf(e).forEach(c => catMap.set(c.name, { name: c.name, price: Number(c.price) || 0, reg: 0, inCount: 0, sales: 0 }));
+  all.forEach(r => {
+    const name = rc(r);
+    if (!catMap.has(name)) catMap.set(name, { name, price: Number(r.price ?? e.price) || 0, reg: 0, inCount: 0, sales: 0 });
+    const row = catMap.get(name);
+    row.reg += 1;
+    if (r.in) row.inCount += 1;
+    if (r.paid) row.sales += Number(r.price ?? e.price) || 0;
+  });
+  const catRows = [...catMap.values()];
+
+  return `
+    ${progBreadcrumb(e, sf)}
 
     <section class="page-head">
       <div>
-        <h1>${esc(e.title)}</h1>
-        <p>${fmt(e.date)} · ${esc(e.venue)}${e.cert ? ' · Certificate included' : ''}</p>
+        <h1>Overview</h1>
+        <p>${esc(e.title)} · ${fmt(e.date)} · ${esc(e.venue)}</p>
       </div>
-      <button type="button" class="btn ghost sm" onclick="csv()">${ic('download', 15)}<span>Export CSV</span></button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn ghost sm" onclick="csv('all')">${ic('download', 15)}<span>Export CSV</span></button>
+        <button type="button" class="btn sm" onclick="openEventFolder('${e.id}', 'attendance')">${ic('qr', 15)}<span>Open Check-in</span></button>
+      </div>
     </section>
 
     <div class="stats">
       <div class="stat"><div class="stat-label">Registered</div><b>${all.length} <span class="mut" style="font-size:15px;font-weight:500">/ ${e.cap}</span></b></div>
-      <div class="stat"><div class="stat-label">Attended</div><b>${A}</b></div>
-      <div class="stat"><div class="stat-label">Not yet in</div><b>${all.length - A}</b></div>
+      <div class="stat"><div class="stat-label">Checked in</div><b>${A}</b></div>
+      <div class="stat"><div class="stat-label">Not yet in</div><b>${pendingCount}</b></div>
       <div class="stat"><div class="stat-label">Ticket sales</div><b>${rmMoney(sales)}</b></div>
     </div>
 
-    <section class="panel" aria-label="Check-in station">
-      <h2 class="panel-title">${ic('qr', 17)}<span>Check-in</span></h2>
-      <div class="checkin-grid">
-        <button type="button" class="btn" onclick="cam()">${ic('camera', 16)}<span>Scan QR</span></button>
-        <label class="btn ghost" style="margin:0;cursor:pointer">
-          ${ic('upload', 15)}<span>Upload photo</span>
-          <input type="file" accept="image/*" capture="environment" hidden onchange="fromImg(this)">
-        </label>
-        <form class="manual-code" onsubmit="event.preventDefault();scan()">
-          <input id="scan" placeholder="Ticket code (CT-…)" aria-label="Ticket code">
-          <button type="submit" class="btn soft">Check in</button>
-        </form>
+    <section class="panel" aria-label="Progress meters">
+      <h2 class="panel-title">${ic('chart', 17)}<span>Progress Summary</span></h2>
+      <div class="meter-list">
+        <div class="meter-row">
+          <div class="cap-head"><span>Registration capacity</span><strong>${all.length} / ${e.cap} (${fillPct}%)</strong></div>
+          <div class="progress" aria-hidden="true"><div class="progress-fill ${fillPct >= 100 ? 'full' : ''}" style="width:${fillPct}%"></div></div>
+        </div>
+        <div class="meter-row">
+          <div class="cap-head"><span>Door attendance</span><strong>${A} / ${all.length} (${attPct}%)</strong></div>
+          <div class="progress" aria-hidden="true"><div class="progress-fill" style="width:${attPct}%"></div></div>
+        </div>
       </div>
+    </section>
+
+    <section class="panel" aria-label="Category breakdown">
+      <h2 class="panel-title">${ic('ticket', 17)}<span>Category Breakdown</span></h2>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Category</th><th>Price</th><th>Registered</th><th>Checked in</th><th>Attendance</th><th style="text-align:right">Ticket sales</th></tr></thead>
+          <tbody>${catRows.map(c => {
+            const cAtt = c.reg ? Math.round((c.inCount / c.reg) * 100) : 0;
+            return `<tr>
+              <td><span class="td-name">${esc(c.name)}</span></td>
+              <td>${rm(c.price)}</td>
+              <td>${c.reg}</td>
+              <td>${c.inCount}</td>
+              <td><span class="pill ${c.inCount ? 'ok' : ''}">${cAtt}%</span></td>
+              <td style="text-align:right;font-variant-numeric:tabular-nums">${rmMoney(c.sales)}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
+function renderParticipantsFolder(e, sf) {
+  const all = S.regs.filter(r => r.eid === e.id);
+  const names = [...new Set([...catsOf(e).map(c => c.name), ...all.map(rc)])];
+  const sel = (k, label, opts) => `<select aria-label="${label}" onchange="F.${k}=this.value;render()">${opts.map(([v, l]) => `<option value="${esc(v)}" ${F[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+
+  return `
+    ${progBreadcrumb(e, sf)}
+
+    <section class="page-head">
+      <div>
+        <h1>Participants</h1>
+        <p>${esc(e.title)} · ${all.length} registered participant${all.length === 1 ? '' : 's'}</p>
+      </div>
+      <button type="button" class="btn ghost sm" onclick="csv()">${ic('download', 15)}<span>Export CSV</span></button>
     </section>
 
     <div class="bar">
@@ -1207,15 +1618,134 @@ function detail() {
     <div id="part-list">${detailBodyHtml(e)}</div>`;
 }
 
-function csv() {
-  const e = ev(view);
+function attendanceListHtml(e) {
+  const term = attFilter.q.trim().toLowerCase();
+  const multiCat = catsOf(e).length > 1 || new Set(S.regs.filter(r => r.eid === e.id).map(rc)).size > 1;
+  const rows = S.regs
+    .filter(r =>
+      r.eid === e.id &&
+      (attFilter.st === 'all' || (attFilter.st === 'in') === !!r.in) &&
+      (!term || (r.name + ' ' + r.matric + ' ' + r.code).toLowerCase().includes(term))
+    )
+    .sort((a, b) => (b.in || 0) - (a.in || 0) || a.name.localeCompare(b.name));
+
+  if (!rows.length) {
+    return `<div class="empty" style="padding:28px 16px"><h3>No attendance records match</h3><p>Adjust the status filter or search query.</p></div>`;
+  }
+
+  return `<div class="tw"><table>
+    <thead><tr><th>Participant</th><th>Matric</th>${multiCat ? '<th>Category</th>' : ''}<th>Ticket Code</th><th>Status</th><th style="text-align:right">Action</th></tr></thead>
+    <tbody>${rows.map(r => `<tr>
+      <td><div class="td-name">${esc(r.name)}</div><div class="td-sub">${esc(r.email)}</div></td>
+      <td class="mono">${esc(r.matric)}</td>
+      ${multiCat ? `<td><span class="cat-tag">${esc(rc(r))}</span></td>` : ''}
+      <td class="mono">${esc(r.code)}</td>
+      <td><span class="pill ${r.in ? 'ok' : ''}">${r.in ? ic('check', 13) + ' Hadir ' + fmtTime(r.in) : ic('clock', 13) + ' Pending'}</span></td>
+      <td style="text-align:right"><button type="button" class="btn ${r.in ? 'ghost' : 'soft'} sm" onclick="tog('${r.id}')">${r.in ? 'Undo' : 'Check in'}</button></td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function updateAttSearch(val) {
+  attFilter.q = val;
+  const e = ev(prog.eventId);
+  const box = $('#att-list');
+  if (e && box) box.innerHTML = attendanceListHtml(e);
+}
+
+function setAttStatus(st) {
+  attFilter.st = st;
+  render();
+}
+
+function renderAttendanceFolder(e, sf) {
+  const all = S.regs.filter(r => r.eid === e.id);
+  const A = all.filter(r => r.in).length;
+  const P = all.length - A;
+  const attPct = all.length ? Math.round((A / all.length) * 100) : 0;
+
+  return `
+    ${progBreadcrumb(e, sf)}
+
+    <section class="page-head">
+      <div>
+        <h1>Attendance &amp; Check-in</h1>
+        <p>${esc(e.title)} · Live door check-in and attendance log</p>
+      </div>
+      <button type="button" class="btn ghost sm" onclick="csv('all')">${ic('download', 15)}<span>Export CSV</span></button>
+    </section>
+
+    <section class="panel" aria-label="Attendance progress">
+      <div class="cap-head" style="margin-bottom:8px;font-size:13px">
+        <span><strong>${A}</strong> checked in · <strong>${P}</strong> pending (${all.length} registered)</span>
+        <strong>${attPct}% attendance</strong>
+      </div>
+      <div class="progress" style="height:8px" aria-hidden="true"><div class="progress-fill" style="width:${attPct}%"></div></div>
+    </section>
+
+    <section class="panel" aria-label="Check-in station">
+      <h2 class="panel-title">${ic('qr', 17)}<span>Check-in Station</span></h2>
+      <div class="checkin-grid">
+        <button type="button" class="btn" onclick="cam()">${ic('camera', 16)}<span>Scan QR</span></button>
+        <label class="btn ghost" style="margin:0;cursor:pointer">
+          ${ic('upload', 15)}<span>Upload photo</span>
+          <input type="file" accept="image/*" capture="environment" hidden onchange="fromImg(this)">
+        </label>
+        <form class="manual-code" onsubmit="event.preventDefault();scan()">
+          <input id="scan" placeholder="Ticket code (CT-…)" aria-label="Ticket code">
+          <button type="submit" class="btn soft">Check in</button>
+        </form>
+      </div>
+    </section>
+
+    <div class="bar">
+      <div class="att-pills" role="group" aria-label="Attendance status filter">
+        <button type="button" class="att-pill ${attFilter.st === 'all' ? 'on' : ''}" onclick="setAttStatus('all')">All (${all.length})</button>
+        <button type="button" class="att-pill ${attFilter.st === 'in' ? 'on' : ''}" onclick="setAttStatus('in')">Checked in (${A})</button>
+        <button type="button" class="att-pill ${attFilter.st === 'out' ? 'on' : ''}" onclick="setAttStatus('out')">Not yet in (${P})</button>
+      </div>
+      <div class="search-wrap">
+        <span class="search-ic">${ic('search', 16)}</span>
+        <input id="att-q" type="search" placeholder="Search name, matric or ticket code…" aria-label="Search attendance" value="${esc(attFilter.q)}" oninput="updateAttSearch(this.value)">
+      </div>
+    </div>
+
+    <div id="att-list">${attendanceListHtml(e)}</div>`;
+}
+
+function progressExplorer() {
+  if (!prog.eventId) return progressRoot();
+  const e = ev(prog.eventId);
+  if (!e) {
+    prog.eventId = null;
+    prog.folder = null;
+    syncHistory(true);
+    return progressRoot();
+  }
+  if (!prog.folder) return progressEventDir(e);
+  const sf = SUBFOLDERS.find(x => x.key === prog.folder);
+  if (!sf) {
+    prog.folder = null;
+    syncHistory(true);
+    return progressEventDir(e);
+  }
+  if (sf.key === 'overview') return renderOverviewFolder(e, sf);
+  if (sf.key === 'attendance') return renderAttendanceFolder(e, sf);
+  return renderParticipantsFolder(e, sf);
+}
+
+function csv(mode) {
+  const e = ev(prog.eventId);
   if (!e) return;
+  const list = mode === 'all'
+    ? S.regs.filter(r => r.eid === e.id).sort((a, b) => (b.in || 0) - (a.in || 0) || a.name.localeCompare(b.name))
+    : visible(e);
   const qv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const rows = [['Name', 'Matric', 'Phone', 'Email', 'Group', 'Price (RM)', 'Attendance', 'Check-in time']]
-    .concat(visible(e).map(r => [r.name, r.matric, r.phone, r.email, rc(r), r.price ?? e.price, r.in ? 'Hadir' : 'Absent', r.in ? new Date(r.in).toLocaleString('en-MY') : '']));
+    .concat(list.map(r => [r.name, r.matric, r.phone, r.email, rc(r), r.price ?? e.price, r.in ? 'Hadir' : 'Absent', r.in ? new Date(r.in).toLocaleString('en-MY') : '']));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(l => l.map(qv).join(',')).join('\n')], { type: 'text/csv' }));
-  a.download = e.title.replace(/\W+/g, '_') + '_participants.csv';
+  a.download = e.title.replace(/\W+/g, '_') + (mode === 'all' ? '_attendance.csv' : '_participants.csv');
   a.click();
   URL.revokeObjectURL(a.href);
   toast('CSV exported');
@@ -1233,7 +1763,7 @@ function tog(id) {
 function checkIn(c) {
   c = (c || '').trim().toUpperCase();
   if (!c) return { ok: 0, msg: 'Enter a ticket code.' };
-  const r = S.regs.find(x => x.code === c && x.eid === view);
+  const r = S.regs.find(x => x.code === c && x.eid === prog.eventId);
   if (!r) return { ok: 0, msg: S.regs.some(x => x.code === c) ? 'Ticket belongs to a different event.' : 'Unknown ticket: ' + c.slice(0, 24) };
   if (r.in) return { ok: 0, msg: `${r.name} already checked in at ${fmtTime(r.in)}.` };
   r.in = Date.now();
