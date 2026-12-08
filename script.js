@@ -3,7 +3,7 @@
    event directory & filters, registration, tickets, organizer workspace, QR scanner. */
 
 const $ = s => document.querySelector(s);
-const KEY = 'campustix_profile', API = 'api.php', FEE = 0.5;
+const KEY = 'campustix_profile', LOCAL_STATE_KEY = 'campustix_state_v1', API = 'api.php', FEE = 0.5;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* Uniform 2px-stroke vector icons */
@@ -62,17 +62,24 @@ function diff(c) {
 }
 function adopt(d) { S.events = d.events; S.regs = d.regs; server = copy(d); }
 
+function saveLocalFallback() {
+  try { localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify({ events: S.events, regs: S.regs })); } catch (e) {}
+}
+
 async function save(extra) {
   try { localStorage.setItem(KEY, JSON.stringify(S.profile)); } catch (e) {}
+  saveLocalFallback();
   pending++;
   try {
     const r = await fetch(API, { method: 'POST', body: JSON.stringify({ events: diff('events'), regs: diff('regs'), ...extra }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     adopt(await r.json());
+    saveLocalFallback();
     pending--;
     return true;
   } catch (e) {
     pending--;
-    toast('Cannot reach server. Changes kept locally.');
+    toast('Saved locally in browser storage.');
     return false;
   }
 }
@@ -99,7 +106,14 @@ async function init() {
     adopt(d);
     if (!d.init) { S.events = seed().events; await save({ init: true }); }
   } catch (e) {
-    S.events = seed().events;
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(LOCAL_STATE_KEY)); } catch (err) {}
+    if (cached && Array.isArray(cached.events)) {
+      S.events = cached.events;
+      S.regs = Array.isArray(cached.regs) ? cached.regs : [];
+    } else {
+      S.events = seed().events;
+    }
   }
   render();
   setInterval(poll, 2000);
@@ -860,9 +874,102 @@ function catRow(c) {
 }
 function addCat() { $('#cats').insertAdjacentHTML('beforeend', catRow({ name: '', price: 0 })); }
 
+let draftImg = '', uploadingImg = false;
+
+function renderImgPreview() {
+  const box = $('#g_img_preview');
+  const rmBtn = $('#g_img_rm');
+  if (!box) return;
+  if (draftImg) {
+    box.innerHTML = `<img src="${esc(draftImg)}" alt="Event cover preview" onerror="mediaFallback(this)">`;
+  } else {
+    box.innerHTML = `<div class="media-placeholder">${ic('image', 22)}<span>Event image</span></div>`;
+  }
+  if (rmBtn) rmBtn.hidden = !draftImg;
+}
+
+function setImgUrl(val) {
+  draftImg = val.trim();
+  const st = $('#g_img_status');
+  if (st) st.textContent = '';
+  renderImgPreview();
+}
+
+function clearEventImage() {
+  draftImg = '';
+  const inp = $('#g_img'), f = $('#g_img_file'), st = $('#g_img_status');
+  if (inp) inp.value = '';
+  if (f) f.value = '';
+  if (st) st.textContent = '';
+  renderImgPreview();
+}
+
+function compressToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const maxW = 960;
+      const scale = img.width > maxW ? maxW / img.width : 1;
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * scale);
+      cv.height = Math.round(img.height * scale);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Invalid image')); };
+    img.src = url;
+  });
+}
+
+async function uploadEventImage(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const st = $('#g_img_status'), saveBtn = $('#g_save_btn');
+  if (file.size > 5 * 1024 * 1024) {
+    if (st) st.textContent = 'Image must be 5 MB or smaller.';
+    input.value = '';
+    return;
+  }
+  uploadingImg = true;
+  if (saveBtn) saveBtn.disabled = true;
+  if (st) st.textContent = 'Uploading…';
+
+  try {
+    const fd = new FormData();
+    fd.append('image', file);
+    const res = await fetch(API + '?action=upload', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Upload failed');
+    draftImg = data.url;
+    if ($('#g_img')) $('#g_img').value = data.url;
+    if (st) st.textContent = 'Saved locally in uploads/.';
+    renderImgPreview();
+  } catch (err) {
+    // Offline fallback when XAMPP/PHP isn't running
+    try {
+      draftImg = await compressToDataUrl(file);
+      if ($('#g_img')) $('#g_img').value = '';
+      if (st) st.textContent = 'Saved locally in browser storage.';
+      renderImgPreview();
+    } catch (e2) {
+      if (st) st.textContent = err.message || 'Could not load image.';
+    }
+  } finally {
+    uploadingImg = false;
+    if (saveBtn) saveBtn.disabled = false;
+    input.value = '';
+  }
+}
+
 function eventForm(id) {
   const e = id ? ev(id) : { title: '', date: '', venue: '', cap: 100, cert: false, image: '', desc: '' };
   const cs = id ? catsOf(e) : [{ name: 'General', price: 0 }];
+  draftImg = e.image || '';
+  uploadingImg = false;
+  const isDataUrl = draftImg.startsWith('data:');
+
   open(`
     ${modalHeader(id ? 'Edit event' : 'Create event')}
     <form novalidate onsubmit="event.preventDefault();saveEv('${id || ''}')">
@@ -885,8 +992,19 @@ function eventForm(id) {
         <input id="g_v" value="${esc(e.venue)}" placeholder="Dewan Besar Canselor">
       </div>
       <div class="field">
-        <label for="g_img">Event image URL (optional)</label>
-        <input id="g_img" type="url" value="${esc(e.image || '')}" placeholder="https://… (leave blank for placeholder)">
+        <label>Event image</label>
+        <div class="img-uploader">
+          <div id="g_img_preview" class="img-preview"></div>
+          <div class="img-actions">
+            <label class="btn ghost sm" style="margin:0;cursor:pointer">
+              ${ic('upload', 14)}<span>Upload image</span>
+              <input id="g_img_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onchange="uploadEventImage(this)">
+            </label>
+            <button id="g_img_rm" type="button" class="btn ghost sm red" ${draftImg ? '' : 'hidden'} onclick="clearEventImage()">Remove</button>
+            <span id="g_img_status" class="img-status">${isDataUrl ? 'Stored in browser storage.' : ''}</span>
+          </div>
+          <input id="g_img" type="text" value="${isDataUrl ? '' : esc(draftImg)}" placeholder="Or paste an image URL…" aria-label="Event image URL" oninput="setImgUrl(this.value)">
+        </div>
       </div>
       <div class="field">
         <label class="toggle-label" style="width:100%;justify-content:flex-start">
@@ -906,13 +1024,15 @@ function eventForm(id) {
       <div id="ev-err" class="form-alert" role="alert"></div>
       <div class="row" style="margin-top:16px">
         <button type="button" class="btn ghost" onclick="closeModal()">Cancel</button>
-        <button type="submit" class="btn">Save event</button>
+        <button id="g_save_btn" type="submit" class="btn">Save event</button>
       </div>
     </form>
   `, 'modal-title');
+  renderImgPreview();
 }
 
 function saveEv(id) {
+  if (uploadingImg) return;
   const v = k => $('#g_' + k).value.trim();
   const showErr = m => { $('#ev-err').innerHTML = `${ic('alert', 16)}<span>${esc(m)}</span>`; };
   const cats = [...document.querySelectorAll('#cats > .cat-editor-row')].map(d => ({
@@ -924,7 +1044,7 @@ function saveEv(id) {
     date: v('d'),
     venue: v('v'),
     cap: Math.max(1, +v('c') || 1),
-    image: v('img'),
+    image: draftImg || v('img'),
     cert: !!$('#g_cert').checked,
     desc: v('s'),
     cats,
