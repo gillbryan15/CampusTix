@@ -37,7 +37,11 @@ const ICONS = {
   chevronRight: '<path d="m9 18 6-6-6-6"/>',
   clipboard: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
   pie: '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
-  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  logIn: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/>',
+  logOut: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>'
 };
 const ic = (name, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
@@ -55,9 +59,21 @@ const seed = () => ({
   profile: {}
 });
 
-let S = { events: [], regs: [], profile: {} }, server = { events: [], regs: [] }, pending = 0;
+let S = { events: [], regs: [], profile: {}, user: null }, server = { events: [], regs: [] }, pending = 0;
 try { S.profile = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 const copy = o => JSON.parse(JSON.stringify(o));
+
+function syncProfileFromUser() {
+  if (S.user && S.user.role === 'participant') {
+    S.profile = {
+      name: S.user.name || S.profile.name || '',
+      matric: S.user.matric || S.profile.matric || '',
+      phone: S.user.phone || S.profile.phone || '',
+      email: S.user.email || S.profile.email || ''
+    };
+    try { localStorage.setItem(KEY, JSON.stringify(S.profile)); } catch (e) {}
+  }
+}
 
 function diff(c) {
   const old = new Map(server[c].map(x => [x.id, JSON.stringify(x)]));
@@ -67,26 +83,54 @@ function diff(c) {
     delete: [...old.keys()].filter(id => !now.has(id))
   };
 }
-function adopt(d) { S.events = d.events; S.regs = d.regs; server = copy(d); }
+function adopt(d) {
+  S.events = d.events || [];
+  S.regs = d.regs || [];
+  if ('user' in d) {
+    S.user = d.user || null;
+    syncProfileFromUser();
+  }
+  server = copy({ events: S.events, regs: S.regs });
+}
 
 function saveLocalFallback() {
   try { localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify({ events: S.events, regs: S.regs })); } catch (e) {}
 }
 
+let lastSaveError = '';
 async function save(extra) {
+  lastSaveError = '';
   try { localStorage.setItem(KEY, JSON.stringify(S.profile)); } catch (e) {}
-  saveLocalFallback();
   pending++;
   try {
-    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ events: diff('events'), regs: diff('regs'), ...extra }) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    adopt(await r.json());
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events: diff('events'), regs: diff('regs'), ...extra }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      lastSaveError = data.error || ('Request failed (HTTP ' + r.status + ')');
+      S.events = copy(server.events);
+      S.regs = copy(server.regs);
+      pending--;
+      toast(lastSaveError);
+      return false;
+    }
+    adopt(data);
     saveLocalFallback();
     pending--;
     return true;
   } catch (e) {
+    saveLocalFallback();
     pending--;
     toast('Saved locally in browser storage.');
+    return false;
+  }
+}
+
+async function refreshFromServer() {
+  try {
+    const d = await (await fetch(API)).json();
+    adopt(d);
+    return true;
+  } catch (e) {
     return false;
   }
 }
@@ -96,8 +140,10 @@ async function poll() {
   if (pending) return;
   try {
     const d = await (await fetch(API)).json();
-    if (JSON.stringify([d.events, d.regs]) !== JSON.stringify([server.events, server.regs])) {
+    const userChanged = JSON.stringify(d.user || null) !== JSON.stringify(S.user || null);
+    if (userChanged || JSON.stringify([d.events, d.regs]) !== JSON.stringify([server.events, server.regs])) {
       adopt(d);
+      if (userChanged) enforceCurrentRoute(true);
       render(true);
       if (shownTicket) {
         const t = S.regs.find(x => x.id === shownTicket);
@@ -123,11 +169,15 @@ async function init() {
     }
   }
   const initial = parseHash(window.location.hash);
-  role = initial.role;
-  tab = initial.tab;
-  prog.eventId = initial.eventId;
-  prog.folder = initial.folder;
-  syncRoleButtons();
+  if (initial.tab === 'login') {
+    authUI.mode = initial.authMode || 'login';
+    authUI.role = initial.authRole || 'participant';
+  }
+  const resolved = enforceAccess(initial, true);
+  role = resolved.role;
+  tab = resolved.tab;
+  prog.eventId = resolved.eventId;
+  prog.folder = resolved.folder;
   syncHistory(true);
   render();
   setInterval(poll, 2000);
@@ -135,6 +185,8 @@ async function init() {
 
 /* ---------- App State & Formatting ---------- */
 let role = 'p', tab = 'home', view = null;
+let authUI = { mode: 'login', role: 'participant', notice: '' };
+let afterAuth = null;
 let q = '';
 let bFilter = { date: '', time: 'all', type: 'all', cert: 'all' };
 let sq = '', F = { cat: 'all', st: 'all', sort: 'name', group: true };
@@ -281,13 +333,9 @@ function modalHeader(title, subtitle, id = 'modal-title') {
   return `<div class="modal-head"><div><h2 id="${id}">${title}</h2>${subtitle ? `<div class="mut" style="margin-top:3px">${subtitle}</div>` : ''}</div><button type="button" class="modal-close" onclick="closeModal()" aria-label="Close dialog">${ic('x', 18)}</button></div>`;
 }
 
-/* ---------- Role Switcher, History & Navigation ---------- */
-function syncRoleButtons() {
-  $('#rp').className = role === 'p' ? 'on' : '';
-  $('#rp').setAttribute('aria-pressed', String(role === 'p'));
-  $('#ro').className = role === 'o' ? 'on' : '';
-  $('#ro').setAttribute('aria-pressed', String(role === 'o'));
-}
+/* ---------- Role Access, Auth Routing, History & Navigation ---------- */
+function isOrg() { return !!(S.user && S.user.role === 'organizer'); }
+function isPart() { return !!(S.user && S.user.role === 'participant'); }
 
 function safeDecode(s) {
   try { return decodeURIComponent(s); } catch (e) { return s; }
@@ -295,6 +343,10 @@ function safeDecode(s) {
 
 function buildHash() {
   if (role === 'p') {
+    if (tab === 'login') {
+      const base = authUI.mode === 'signup' ? '#signup' : '#login';
+      return authUI.role === 'organizer' ? base + '/organizer' : base;
+    }
     if (tab === 'browse') return '#browse';
     if (tab === 'tickets') return '#tickets';
     return '#home';
@@ -313,6 +365,16 @@ function parseHash(hash) {
   const raw = String(hash || '').replace(/^#\/?/, '');
   if (!raw || raw === 'home') return { role: 'p', tab: 'home', eventId: null, folder: null };
   const parts = raw.split('/').map(safeDecode);
+  if (parts[0] === 'login' || parts[0] === 'signup') {
+    return {
+      role: 'p',
+      tab: 'login',
+      authMode: parts[0],
+      authRole: parts[1] === 'organizer' ? 'organizer' : 'participant',
+      eventId: null,
+      folder: null
+    };
+  }
   if (parts[0] === 'browse') return { role: 'p', tab: 'browse', eventId: null, folder: null };
   if (parts[0] === 'tickets') return { role: 'p', tab: 'tickets', eventId: null, folder: null };
   if (parts[0] === 'organizer') {
@@ -326,15 +388,64 @@ function parseHash(hash) {
   return { role: 'p', tab: 'home', eventId: null, folder: null };
 }
 
+function enforceAccess(route, silent = false) {
+  if (route.role === 'o') {
+    if (!S.user) {
+      afterAuth = { type: 'route', route };
+      authUI = { mode: 'login', role: 'organizer', notice: 'Sign in with an Organizer account to access the Organizer workspace.' };
+      return { role: 'p', tab: 'login', eventId: null, folder: null };
+    }
+    if (!isOrg()) {
+      if (!silent) toast('Organizer account required.');
+      return { role: 'p', tab: 'home', eventId: null, folder: null };
+    }
+  }
+  if (route.role === 'p' && route.tab === 'tickets') {
+    if (!S.user) {
+      afterAuth = { type: 'tab', role: 'p', tab: 'tickets' };
+      authUI = { mode: 'login', role: 'participant', notice: 'Sign in as a Participant to view your QR tickets.' };
+      return { role: 'p', tab: 'login', eventId: null, folder: null };
+    }
+    if (isOrg()) {
+      if (!silent) toast('My tickets is for Participant accounts.');
+      return { role: 'o', tab: 'dash', eventId: null, folder: null };
+    }
+  }
+  if (route.role === 'p' && route.tab === 'login' && S.user) {
+    return isOrg()
+      ? { role: 'o', tab: 'dash', eventId: null, folder: null }
+      : { role: 'p', tab: 'home', eventId: null, folder: null };
+  }
+  return route;
+}
+
+function enforceCurrentRoute(silent = false) {
+  const cur = { role, tab, eventId: prog.eventId, folder: prog.folder };
+  const resolved = enforceAccess(cur, silent);
+  if (resolved.role !== cur.role || resolved.tab !== cur.tab) {
+    role = resolved.role;
+    tab = resolved.tab;
+    prog.eventId = resolved.eventId;
+    prog.folder = resolved.folder;
+    syncHistory(true);
+  }
+}
+
 function syncHistory(replace = false) {
   const nextHash = buildHash();
-  const state = { role, tab, eventId: prog.eventId, folder: prog.folder };
+  const state = { role, tab, eventId: prog.eventId, folder: prog.folder, authMode: authUI.mode, authRole: authUI.role };
   if (replace) history.replaceState(state, '', nextHash);
   else if (window.location.hash !== nextHash) history.pushState(state, '', nextHash);
 }
 
 function applyRoute(route, fromPop = false) {
-  const r = (route && route.role && route.tab) ? route : parseHash(window.location.hash);
+  const raw = (route && route.role && route.tab) ? route : parseHash(window.location.hash);
+  if (raw.tab === 'login') {
+    authUI.mode = raw.authMode || 'login';
+    authUI.role = raw.authRole || 'participant';
+    authUI.notice = '';
+  }
+  const r = enforceAccess(raw);
   const nextEventId = r.eventId || null;
   const switchingEvent = nextEventId !== prog.eventId;
   role = r.role;
@@ -347,9 +458,9 @@ function applyRoute(route, fromPop = false) {
     F = { cat: 'all', st: 'all', sort: 'name', group: true };
     attFilter = { q: '', st: 'all' };
   }
-  syncRoleButtons();
   if (fromPop && $('#ov').classList.contains('on')) closeModal();
   closeNav();
+  if (r.role !== raw.role || r.tab !== raw.tab) syncHistory(true);
   render();
   if (fromPop) window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -360,24 +471,38 @@ window.addEventListener('popstate', e => {
 });
 
 function setRole(next, targetTab) {
-  role = next;
-  tab = targetTab || (next === 'p' ? 'home' : 'dash');
+  const desired = { role: next, tab: targetTab || (next === 'p' ? 'home' : 'dash'), eventId: null, folder: null };
+  const resolved = enforceAccess(desired);
+  role = resolved.role;
+  tab = resolved.tab;
   view = null;
-  prog = { eventId: null, folder: null, q: '' };
+  prog = { eventId: resolved.eventId, folder: resolved.folder, q: '' };
   attFilter = { q: '', st: 'all' };
-  syncRoleButtons();
   closeNav();
   syncHistory();
   render();
 }
-$('#rp').onclick = () => setRole('p');
-$('#ro').onclick = () => setRole('o');
-$('#brand-home').onclick = () => setRole('p', 'home');
+$('#brand-home').onclick = () => setRole(isOrg() ? 'o' : 'p', isOrg() ? 'dash' : 'home');
 
 function goTab(k) {
-  tab = k;
+  const desired = { role, tab: k, eventId: null, folder: null };
+  const resolved = enforceAccess(desired);
+  role = resolved.role;
+  tab = resolved.tab;
   view = null;
-  if (k === 'progress') prog = { eventId: null, folder: null, q: '' };
+  if (tab === 'progress') prog = { eventId: null, folder: null, q: '' };
+  if (tab !== 'login') authUI.notice = '';
+  closeNav();
+  syncHistory();
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function openAuth(mode = 'login', portalRole = 'participant', notice = '') {
+  authUI = { mode, role: portalRole, notice };
+  role = 'p';
+  tab = 'login';
+  view = null;
   closeNav();
   syncHistory();
   render();
@@ -385,6 +510,11 @@ function goTab(k) {
 }
 
 function openEventFolder(eventId, folder = null) {
+  const resolved = enforceAccess({ role: 'o', tab: 'progress', eventId, folder });
+  if (resolved.role !== 'o') {
+    role = resolved.role; tab = resolved.tab;
+    syncHistory(); render(); return;
+  }
   const switchingEvent = prog.eventId !== eventId;
   role = 'o';
   tab = 'progress';
@@ -396,7 +526,6 @@ function openEventFolder(eventId, folder = null) {
     F = { cat: 'all', st: 'all', sort: 'name', group: true };
     attFilter = { q: '', st: 'all' };
   }
-  syncRoleButtons();
   closeNav();
   syncHistory();
   render();
@@ -421,12 +550,15 @@ function goProgUp() {
 }
 
 function myTicketsList() {
-  const m = (S.profile.matric || '').toUpperCase();
-  return m ? S.regs.filter(r => r.matric === m) : [];
+  if (!isPart()) return [];
+  const uid = S.user.id || '';
+  const m = (S.user.matric || '').toUpperCase();
+  return S.regs.filter(r => r.code && ((uid && r.uid === uid) || (m && String(r.matric || '').toUpperCase() === m)));
 }
 
 function currentTitle() {
   if (role === 'p') {
+    if (tab === 'login') return authUI.mode === 'signup' ? 'Create Account' : 'Sign In';
     if (tab === 'home') return 'Home';
     if (tab === 'browse') return 'Browse Events';
     return 'My Tickets';
@@ -446,39 +578,76 @@ function currentTitle() {
   return 'My Events';
 }
 
+function renderSidebarFoot() {
+  const el = $('#sidebar-foot');
+  if (!el) return;
+  if (!S.user) {
+    el.innerHTML = `<div class="side-auth-stack">
+      <button type="button" class="btn sm" onclick="afterAuth=null;openAuth('login','participant')">${ic('logIn', 15)}<span>Sign in</span></button>
+      <button type="button" class="side-link-btn" onclick="afterAuth=null;openAuth('login','organizer')">Organizer portal</button>
+    </div>`;
+    return;
+  }
+  const sub = isOrg() ? (S.user.org || S.user.email) : (S.user.matric || S.user.email);
+  el.innerHTML = `
+    <div class="acct-card">
+      <div class="acct-top">
+        <span class="acct-name" title="${esc(S.user.name)}">${esc(S.user.name)}</span>
+        <span class="pill ${isOrg() ? 'brand' : 'ok'}" style="font-size:11px;padding:1px 7px">${isOrg() ? 'Organizer' : 'Participant'}</span>
+      </div>
+      <div class="acct-meta" title="${esc(sub)}">${esc(sub)}</div>
+    </div>
+    <button type="button" class="btn ghost sm" style="width:100%" onclick="logout()">${ic('logOut', 14)}<span>Sign out</span></button>`;
+}
+
 function render(fromPoll = false) {
   const activeId = fromPoll && document.activeElement ? document.activeElement.id : null;
   const selStart = activeId && document.activeElement.selectionStart;
 
   const ticketCount = myTicketsList().length;
-  const T = role === 'p'
-    ? [
-        ['home', 'Home', 'home', null],
-        ['browse', 'Browse events', 'compass', S.events.length],
-        ['tickets', 'My tickets', 'ticket', ticketCount]
-      ]
-    : [
-        ['dash', 'My events', 'calendar', S.events.length],
-        ['progress', 'Event Progress', 'chart', null]
-      ];
+  let navHtml = '';
 
-  $('#tabs').innerHTML = T.map(([k, l, icon, count]) =>
-    `<button type="button" class="side-tab ${tab === k ? 'on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" onclick="goTab('${k}')">
-      <span class="side-tab-l">${ic(icon, 16)}<span>${l}</span></span>
-      ${count !== null ? `<span class="tab-count">${count}</span>` : ''}
-    </button>`
-  ).join('');
+  if (role === 'o' && isOrg()) {
+    const T = [
+      ['dash', 'My events', 'calendar', S.events.length],
+      ['progress', 'Event Progress', 'chart', null]
+    ];
+    navHtml = T.map(([k, l, icon, count]) =>
+      `<button type="button" class="side-tab ${tab === k ? 'on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" onclick="goTab('${k}')">
+        <span class="side-tab-l">${ic(icon, 16)}<span>${l}</span></span>
+        ${count !== null ? `<span class="tab-count">${count}</span>` : ''}
+      </button>`
+    ).join('') + `<hr class="side-divider"><button type="button" class="side-tab" onclick="setRole('p','browse')"><span class="side-tab-l">${ic('compass', 16)}<span>Public listings</span></span></button>`;
+  } else {
+    const T = [
+      ['home', 'Home', 'home', null],
+      ['browse', 'Browse events', 'compass', S.events.length]
+    ];
+    if (!isOrg()) T.push(['tickets', 'My tickets', 'ticket', isPart() ? ticketCount : null]);
+    navHtml = T.map(([k, l, icon, count]) =>
+      `<button type="button" class="side-tab ${tab === k ? 'on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" onclick="goTab('${k}')">
+        <span class="side-tab-l">${ic(icon, 16)}<span>${l}</span></span>
+        ${count !== null ? `<span class="tab-count">${count}</span>` : ''}
+      </button>`
+    ).join('');
+    if (isOrg()) {
+      navHtml += `<hr class="side-divider"><button type="button" class="side-tab" onclick="setRole('o','dash')"><span class="side-tab-l">${ic('shield', 16)}<span>Organizer workspace</span></span></button>`;
+    }
+  }
+
+  $('#tabs').innerHTML = navHtml;
+  renderSidebarFoot();
 
   const pageTitle = currentTitle();
   $('#topbar-title').textContent = pageTitle;
   document.title = pageTitle + ' — CampusTix';
-  $('#top-search-form').style.display = role === 'p' ? '' : 'none';
+  $('#top-search-form').style.display = (role === 'p' && tab !== 'login') ? '' : 'none';
   if ($('#top-search').value !== q && document.activeElement !== $('#top-search')) {
     $('#top-search').value = q;
   }
 
   $('#main').innerHTML = role === 'p'
-    ? (tab === 'home' ? landing() : tab === 'browse' ? browse() : tickets())
+    ? (tab === 'login' ? authPage() : tab === 'home' ? landing() : tab === 'browse' ? browse() : tickets())
     : (tab === 'progress' ? progressExplorer() : dash());
 
   if (activeId) {
@@ -491,12 +660,254 @@ function render(fromPoll = false) {
 }
 
 /* =========================================================
+   AUTHENTICATION PAGE (PARTICIPANT & ORGANIZER PORTALS)
+   ========================================================= */
+function switchAuthRole(nextRole) {
+  authUI.role = nextRole;
+  syncHistory(true);
+  render();
+}
+
+function switchAuthMode(nextMode) {
+  authUI.mode = nextMode;
+  syncHistory(true);
+  render();
+}
+
+function togglePw(id, btn) {
+  const inp = $('#' + id);
+  if (!inp) return;
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  btn.textContent = show ? 'Hide' : 'Show';
+  btn.setAttribute('aria-pressed', String(show));
+}
+
+function fillDemo(portalRole) {
+  authUI.mode = 'login';
+  authUI.role = portalRole;
+  render();
+  if (portalRole === 'organizer') {
+    $('#a_id').value = 'organizer@campustix.edu';
+    $('#a_pw').value = 'organizer123';
+  } else {
+    $('#a_id').value = 'student@campustix.edu';
+    $('#a_pw').value = 'student123';
+  }
+  $('#a_submit')?.focus();
+}
+
+function authPage() {
+  const isSignup = authUI.mode === 'signup';
+  const isOrgPortal = authUI.role === 'organizer';
+  const heading = isSignup
+    ? (isOrgPortal ? 'Create Organizer account' : 'Create Participant account')
+    : (isOrgPortal ? 'Organizer sign in' : 'Participant sign in');
+  const subtitle = isSignup
+    ? (isOrgPortal ? 'Publish campus events, manage categories, and scan QR passes.' : 'Register for events and access your QR passes on any device.')
+    : (isOrgPortal ? 'Sign in to manage events, attendance, and check-in.' : 'Sign in with your email or matric number to register and view tickets.');
+
+  return `
+    <div class="auth-wrap">
+      <div class="auth-head">
+        <h1>${heading}</h1>
+        <p>${subtitle}</p>
+      </div>
+
+      ${authUI.notice ? `<div class="auth-notice" role="status">${ic('alert', 16)}<span>${esc(authUI.notice)}</span></div>` : ''}
+
+      <div class="auth-card">
+        <div class="auth-role-tabs" role="tablist" aria-label="Account role">
+          <button type="button" class="auth-role-tab ${!isOrgPortal ? 'on' : ''}" role="tab" aria-selected="${!isOrgPortal}" onclick="switchAuthRole('participant')">${ic('user', 15)}<span>Participant</span></button>
+          <button type="button" class="auth-role-tab ${isOrgPortal ? 'on' : ''}" role="tab" aria-selected="${isOrgPortal}" onclick="switchAuthRole('organizer')">${ic('shield', 15)}<span>Organizer</span></button>
+        </div>
+
+        <form id="auth-form" novalidate onsubmit="event.preventDefault();submitAuth()">
+          ${isSignup ? `
+            <div class="field" style="margin-top:0">
+              <label for="a_name">Full name<span class="req">*</span></label>
+              <input id="a_name" autocomplete="name" placeholder="${isOrgPortal ? 'Aiman Hakim' : 'Aisyah binti Ahmad'}">
+            </div>
+            ${!isOrgPortal ? `
+              <div class="two">
+                <div class="field">
+                  <label for="a_matric">Matric number<span class="req">*</span></label>
+                  <input id="a_matric" placeholder="BI2312345">
+                </div>
+                <div class="field">
+                  <label for="a_phone">Phone<span class="req">*</span></label>
+                  <input id="a_phone" type="tel" autocomplete="tel" placeholder="012-3456789">
+                </div>
+              </div>` : `
+              <div class="field">
+                <label for="a_org">Club / Office name</label>
+                <input id="a_org" placeholder="e.g. Kelab Informatik / HEP">
+              </div>
+              <div class="field">
+                <label for="a_invite">Organizer invite code<span class="req">*</span></label>
+                <input id="a_invite" placeholder="Enter invite code">
+                <div class="hint">Required for organizer accounts. Testing code: <span class="mono">CAMPUSTIX-ORG</span></div>
+              </div>`}
+            <div class="field">
+              <label for="a_email">Email<span class="req">*</span></label>
+              <input id="a_email" type="email" autocomplete="email" placeholder="name@student.ums.edu.my">
+            </div>` : `
+            <div class="field" style="margin-top:0">
+              <label for="a_id">${isOrgPortal ? 'Organizer email' : 'Email or matric number'}<span class="req">*</span></label>
+              <input id="a_id" autocomplete="username" placeholder="${isOrgPortal ? 'organizer@campustix.edu' : 'student@campustix.edu or BI2312345'}">
+            </div>`}
+
+          <div class="field">
+            <label for="a_pw">Password<span class="req">*</span></label>
+            <div class="pw-wrap">
+              <input id="a_pw" type="password" autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="${isSignup ? 'At least 6 characters' : 'Enter your password'}">
+              <button type="button" class="pw-toggle" aria-pressed="false" onclick="togglePw('a_pw', this)">Show</button>
+            </div>
+          </div>
+
+          <div id="auth-err" class="form-alert" role="alert"></div>
+
+          <button id="a_submit" type="submit" class="btn auth-submit">
+            ${isSignup ? (isOrgPortal ? 'Create Organizer account' : 'Create Participant account') : (isOrgPortal ? 'Sign in to Organizer portal' : 'Sign in as Participant')}
+          </button>
+        </form>
+
+        <div class="auth-switch">
+          ${isSignup
+            ? `Already have an account? <button type="button" class="text-link" onclick="switchAuthMode('login')">Sign in</button>`
+            : `New to CampusTix? <button type="button" class="text-link" onclick="switchAuthMode('signup')">Create ${isOrgPortal ? 'organizer' : 'participant'} account</button>`}
+        </div>
+      </div>
+
+      ${!isSignup ? `
+        <div class="demo-box">
+          <div class="demo-title">Demo accounts</div>
+          <div class="demo-row">
+            <div class="demo-creds">
+              <strong>Participant</strong>
+              <span>student@campustix.edu / student123</span>
+            </div>
+            <button type="button" class="btn ghost sm" onclick="fillDemo('participant')">Fill</button>
+          </div>
+          <div class="demo-row">
+            <div class="demo-creds">
+              <strong>Organizer</strong>
+              <span>organizer@campustix.edu / organizer123</span>
+            </div>
+            <button type="button" class="btn ghost sm" onclick="fillDemo('organizer')">Fill</button>
+          </div>
+        </div>` : ''}
+    </div>`;
+}
+
+async function submitAuth() {
+  const errEl = $('#auth-err'), btn = $('#a_submit');
+  const showErr = m => { errEl.innerHTML = `${ic('alert', 16)}<span>${esc(m)}</span>`; };
+  errEl.textContent = '';
+
+  const isSignup = authUI.mode === 'signup';
+  const payload = isSignup
+    ? {
+        role: authUI.role,
+        name: ($('#a_name')?.value || '').trim(),
+        email: ($('#a_email')?.value || '').trim(),
+        password: $('#a_pw')?.value || '',
+        matric: ($('#a_matric')?.value || '').trim(),
+        phone: ($('#a_phone')?.value || '').trim(),
+        org: ($('#a_org')?.value || '').trim(),
+        inviteCode: ($('#a_invite')?.value || '').trim()
+      }
+    : {
+        role: authUI.role,
+        identifier: ($('#a_id')?.value || '').trim(),
+        password: $('#a_pw')?.value || ''
+      };
+
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(API + '?action=' + (isSignup ? 'signup' : 'login'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      showErr(data.error || 'Authentication failed.');
+      if (btn) btn.disabled = false;
+      return;
+    }
+
+    S.user = data.user;
+    syncProfileFromUser();
+    authUI.notice = '';
+    await refreshFromServer();
+
+    const pendingAction = afterAuth;
+    afterAuth = null;
+
+    if (S.user.role === 'organizer') {
+      if (pendingAction && pendingAction.type === 'route' && pendingAction.route.role === 'o') {
+        applyRoute(pendingAction.route);
+      } else {
+        setRole('o', 'dash');
+      }
+      toast(`Welcome, ${S.user.name}`);
+      return;
+    }
+
+    // Participant post-auth redirect
+    if (pendingAction && pendingAction.type === 'reg') {
+      role = 'p'; tab = 'browse';
+      syncHistory(true);
+      render();
+      toast(`Signed in as ${S.user.name}`);
+      if (ev(pendingAction.eventId)) reg(pendingAction.eventId);
+      return;
+    }
+    if (pendingAction && pendingAction.type === 'tab') {
+      role = 'p'; tab = pendingAction.tab;
+      syncHistory(true);
+      render();
+      toast(`Signed in as ${S.user.name}`);
+      return;
+    }
+    setRole('p', 'home');
+    toast(`Welcome, ${S.user.name}`);
+  } catch (e) {
+    showErr('Cannot reach the server. Make sure PHP/XAMPP is running.');
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function logout() {
+  try { await fetch(API + '?action=logout', { method: 'POST' }); } catch (e) {}
+  S.user = null;
+  afterAuth = null;
+  authUI = { mode: 'login', role: 'participant', notice: '' };
+  await refreshFromServer();
+  role = 'p';
+  tab = 'home';
+  view = null;
+  prog = { eventId: null, folder: null, q: '' };
+  closeNav();
+  syncHistory(true);
+  render();
+  toast('Signed out');
+}
+
+/* =========================================================
    LANDING PAGE (CONCISE HERO + HOW IT WORKS + 3 FEATURED)
    ========================================================= */
 function landing() {
   const preview = [...S.events]
     .sort((a, b) => new Date(a.date) - new Date(b.date))
     .slice(0, 3);
+
+  const secondaryCta = isOrg()
+    ? `<button type="button" class="btn ghost" onclick="setRole('o','dash')">Organizer workspace</button>`
+    : isPart()
+      ? `<button type="button" class="btn ghost" onclick="goTab('tickets')">My tickets</button>`
+      : `<button type="button" class="btn ghost" onclick="afterAuth=null;openAuth('login','participant')">Sign in</button>`;
 
   return `
     <section class="hero">
@@ -505,7 +916,7 @@ function landing() {
       <p class="hero-lead">Browse upcoming runs, workshops, hackathons, and cultural nights across campus. Register in under a minute and check in at the door without paper lists.</p>
       <div class="hero-actions">
         <button type="button" class="btn" onclick="goTab('browse')">Browse events ${ic('arrowRight', 16)}</button>
-        <button type="button" class="btn ghost" onclick="goTab('tickets')">My tickets</button>
+        ${secondaryCta}
       </div>
     </section>
 
@@ -736,7 +1147,24 @@ function card(e) {
 let selectedCat = 0;
 
 function reg(id) {
-  const e = ev(id), p = S.profile, cs = catsOf(e);
+  const e = ev(id);
+  if (!e) return;
+  if (!S.user) {
+    afterAuth = { type: 'reg', eventId: id };
+    openAuth('login', 'participant', `Sign in as a Participant to register for ${e.title}.`);
+    return;
+  }
+  if (!isPart()) {
+    toast('Sign in with a Participant account to register for events.');
+    return;
+  }
+  const p = {
+    name: S.user.name || S.profile.name || '',
+    matric: S.user.matric || S.profile.matric || '',
+    phone: S.user.phone || S.profile.phone || '',
+    email: S.user.email || S.profile.email || ''
+  };
+  const cs = catsOf(e);
   selectedCat = 0;
   open(`
     ${modalHeader(esc(e.title), `${fmt(e.date)} · ${esc(e.venue)}`)}
@@ -857,6 +1285,7 @@ function pay(id) {
   setTimeout(async () => {
     const r = {
       ...p,
+      uid: S.user ? S.user.id : '',
       id: 'r' + Date.now() + Math.random().toString(36).slice(2, 5),
       eid: id,
       code: 'CT-' + id.toUpperCase() + '-' + Math.random().toString(36).slice(2, 8).toUpperCase(),
@@ -867,8 +1296,14 @@ function pay(id) {
       in: null
     };
     S.regs.push(r);
-    await save();
-    done(r, true);
+    const ok = await save();
+    if (!ok && lastSaveError) {
+      closeModal();
+      render();
+      return;
+    }
+    const saved = S.regs.find(x => x.id === r.id) || r;
+    done(saved, true);
   }, 1000);
 }
 
@@ -908,38 +1343,28 @@ function done(r, anim) {
   render();
 }
 
-function lookupMatric() {
-  const val = ($('#lookup-m')?.value || '').trim().replace(/\s+/g, '').toUpperCase();
-  S.profile = { ...S.profile, matric: val };
-  try { localStorage.setItem(KEY, JSON.stringify(S.profile)); } catch (e) {}
-  render();
-  if (val) toast(`Loaded tickets for ${val}`);
-}
-
 function tickets() {
-  const m = (S.profile.matric || '').toUpperCase();
+  if (!isPart()) {
+    return `<div class="empty">
+      <h3>Sign in required</h3>
+      <p>Sign in with a Participant account to view your QR passes.</p>
+      <button type="button" class="btn sm" onclick="afterAuth={type:'tab',role:'p',tab:'tickets'};openAuth('login','participant')">Sign in</button>
+    </div>`;
+  }
+  const m = (S.user.matric || '').toUpperCase();
   const L = myTicketsList();
 
   const header = `
     <section class="page-head">
       <div>
         <h1>My Tickets</h1>
-        <p>Your registered passes and live check-in status.</p>
+        <p>Signed in as <strong>${esc(S.user.name)}</strong> · <span class="mono">${esc(m)}</span></p>
       </div>
-    </section>
-    <div class="lookup-bar">
-      <div>
-        <strong style="font-family:var(--font-ui);font-size:14px">${m ? `Matric: <span class="mono">${esc(m)}</span>` : 'Find your passes'}</strong>
-      </div>
-      <form class="lookup-form" onsubmit="event.preventDefault();lookupMatric()">
-        <input id="lookup-m" placeholder="Enter matric number (e.g. BI2312345)" aria-label="Matric number" value="${esc(m)}">
-        <button type="submit" class="btn ghost sm">Load</button>
-      </form>
-    </div>`;
+    </section>`;
 
   if (!L.length) {
     return header + `<div class="empty">
-      <h3>${m ? `No tickets for ${esc(m)}` : 'No tickets yet'}</h3>
+      <h3>No tickets yet</h3>
       <p>Register for an event to receive your QR pass.</p>
       <button type="button" class="btn sm" onclick="goTab('browse')">Browse events</button>
     </div>`;
@@ -1169,6 +1594,7 @@ async function uploadEventImage(input) {
 }
 
 function eventForm(id) {
+  if (!isOrg()) { toast('Organizer sign-in required.'); return; }
   const e = id ? ev(id) : { title: '', date: '', venue: '', cap: 100, cert: false, image: '', desc: '' };
   const cs = id ? catsOf(e) : [{ name: 'General', price: 0 }];
   draftImg = e.image || '';
@@ -1237,6 +1663,7 @@ function eventForm(id) {
 }
 
 function saveEv(id) {
+  if (!isOrg()) { toast('Organizer sign-in required.'); return; }
   if (uploadingImg) return;
   const v = k => $('#g_' + k).value.trim();
   const showErr = m => { $('#ev-err').innerHTML = `${ic('alert', 16)}<span>${esc(m)}</span>`; };
@@ -1269,6 +1696,7 @@ function saveEv(id) {
 }
 
 function confirmDelete(id) {
+  if (!isOrg()) { toast('Organizer sign-in required.'); return; }
   const e = ev(id);
   if (!e) return;
   const regCount = S.regs.filter(r => r.eid === id).length;
@@ -1285,6 +1713,7 @@ function confirmDelete(id) {
 }
 
 function del(id) {
+  if (!isOrg()) { toast('Organizer sign-in required.'); return; }
   S.events = S.events.filter(e => e.id !== id);
   S.regs = S.regs.filter(r => r.eid !== id);
   if (prog.eventId === id) {
@@ -1752,6 +2181,7 @@ function csv(mode) {
 }
 
 function tog(id) {
+  if (!isOrg()) { toast('Organizer sign-in required.'); return; }
   const r = S.regs.find(x => x.id === id);
   if (!r) return;
   r.in = r.in ? null : Date.now();
@@ -1792,6 +2222,7 @@ function stopCam() {
 }
 
 async function cam() {
+  if (!isOrg()) { toast('Organizer sign-in required.'); return; }
   open(`
     ${modalHeader('Scan QR Pass', 'Hold the QR code steady inside the frame.')}
     <div class="scanner-box">
