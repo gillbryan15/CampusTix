@@ -1,0 +1,6 @@
+# Block direct browser access to local JSON stores, dotfiles, and Docker config
+<FilesMatch "(^(data|users)\.json$|^\.|^Dockerfile$)">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes
