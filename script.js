@@ -187,6 +187,12 @@ async function init() {
 let role = 'p', tab = 'home', view = null;
 let authUI = { mode: 'login', role: 'participant', notice: '' };
 let afterAuth = null;
+let orgMenuOpen = true;
+
+function toggleOrgMenu() {
+  orgMenuOpen = !orgMenuOpen;
+  render();
+}
 let q = '';
 let bFilter = { date: '', time: 'all', type: 'all', cert: 'all' };
 let sq = '', F = { cat: 'all', st: 'all', sort: 'name', group: true };
@@ -605,34 +611,37 @@ function render(fromPoll = false) {
   const selStart = activeId && document.activeElement.selectionStart;
 
   const ticketCount = myTicketsList().length;
-  let navHtml = '';
+  const topTabs = [
+    ['home', 'Home', 'home', null],
+    ['browse', 'Browse events', 'compass', S.events.length]
+  ];
+  if (!isOrg()) topTabs.push(['tickets', 'My tickets', 'ticket', isPart() ? ticketCount : null]);
 
-  if (role === 'o' && isOrg()) {
-    const T = [
+  let navHtml = topTabs.map(([k, l, icon, count]) => {
+    const active = role === 'p' && tab === k;
+    return `<button type="button" class="side-tab ${active ? 'on' : ''}" aria-current="${active ? 'page' : 'false'}" onclick="setRole('p','${k}')">
+      <span class="side-tab-l">${ic(icon, 16)}<span>${l}</span></span>
+      ${count !== null ? `<span class="tab-count">${count}</span>` : ''}
+    </button>`;
+  }).join('');
+
+  if (isOrg()) {
+    const orgTabs = [
       ['dash', 'My events', 'calendar', S.events.length],
       ['progress', 'Event Progress', 'chart', null]
     ];
-    navHtml = T.map(([k, l, icon, count]) =>
-      `<button type="button" class="side-tab ${tab === k ? 'on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" onclick="goTab('${k}')">
-        <span class="side-tab-l">${ic(icon, 16)}<span>${l}</span></span>
-        ${count !== null ? `<span class="tab-count">${count}</span>` : ''}
-      </button>`
-    ).join('') + `<hr class="side-divider"><button type="button" class="side-tab" onclick="setRole('p','browse')"><span class="side-tab-l">${ic('compass', 16)}<span>Public listings</span></span></button>`;
-  } else {
-    const T = [
-      ['home', 'Home', 'home', null],
-      ['browse', 'Browse events', 'compass', S.events.length]
-    ];
-    if (!isOrg()) T.push(['tickets', 'My tickets', 'ticket', isPart() ? ticketCount : null]);
-    navHtml = T.map(([k, l, icon, count]) =>
-      `<button type="button" class="side-tab ${tab === k ? 'on' : ''}" aria-current="${tab === k ? 'page' : 'false'}" onclick="goTab('${k}')">
-        <span class="side-tab-l">${ic(icon, 16)}<span>${l}</span></span>
-        ${count !== null ? `<span class="tab-count">${count}</span>` : ''}
-      </button>`
-    ).join('');
-    if (isOrg()) {
-      navHtml += `<hr class="side-divider"><button type="button" class="side-tab" onclick="setRole('o','dash')"><span class="side-tab-l">${ic('shield', 16)}<span>Organizer workspace</span></span></button>`;
-    }
+    navHtml += `<hr class="side-divider">
+      <button type="button" class="side-group-btn" aria-expanded="${orgMenuOpen}" onclick="toggleOrgMenu()">
+        <span class="side-tab-l">${ic('shield', 15)}<span>Organizer workspace</span></span>
+        <span class="side-group-chev">${ic('chevronRight', 15)}</span>
+      </button>
+      ${orgMenuOpen ? `<div class="side-subnav">${orgTabs.map(([k, l, icon, count]) => {
+        const active = role === 'o' && tab === k;
+        return `<button type="button" class="side-tab ${active ? 'on' : ''}" aria-current="${active ? 'page' : 'false'}" onclick="setRole('o','${k}')">
+          <span class="side-tab-l">${ic(icon, 16)}<span>${l}</span></span>
+          ${count !== null ? `<span class="tab-count">${count}</span>` : ''}
+        </button>`;
+      }).join('')}</div>` : ''}`;
   }
 
   $('#tabs').innerHTML = navHtml;
@@ -1415,7 +1424,7 @@ function dash() {
     <section class="page-head">
       <div>
         <h1>My Events</h1>
-        <p>Manage event listings and categories. Open Event Progress for stats and check-in.</p>
+        <p>Manage event listings, scan participant QR passes, or view attendance.</p>
       </div>
       <button type="button" class="btn" onclick="eventForm()">${ic('plus', 16)}<span>Create event</span></button>
     </section>
@@ -1443,7 +1452,10 @@ function dash() {
               <div class="meta-item">${ic('pin', 14)}<span>${esc(e.venue)}</span></div>
             </div>
             <div class="row card-foot">
-              <button type="button" class="btn sm" onclick="openEventFolder('${e.id}', 'participants')">${ic('users', 15)}<span>Participants</span></button>
+              <div class="card-foot-actions">
+                <button type="button" class="btn ghost sm" onclick="openEventFolder('${e.id}', 'participants')">${ic('users', 15)}<span>Participants</span></button>
+                <button type="button" class="btn sm" onclick="openEventFolder('${e.id}', 'attendance')" title="Open Attendance &amp; QR Check-in">${ic('camera', 15)}<span>Scan</span></button>
+              </div>
               <button type="button" class="btn ghost sm icon-btn" onclick="eventSettings('${e.id}')" aria-label="Manage ${esc(e.title)}" title="Manage event">${ic('settings', 16)}</button>
             </div>
           </div>
