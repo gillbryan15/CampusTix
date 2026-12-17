@@ -2197,7 +2197,173 @@ th {
 /* =========================================================
    RESPONSIVE BREAKPOINTS
    ========================================================= */
+/* =========================================================
+   PRIVATE TEAM GTM ANALYTICS DASHBOARD (#gtm-admin)
+   ========================================================= */
+.gtm-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.gtm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.gtm-head h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+.gtm-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.gtm-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.gtm-kpi {
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  padding: 18px 20px;
+}
+
+.gtm-kpi-lbl {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mut);
+}
+
+.gtm-kpi-val {
+  font-family: var(--font-serif);
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--tx);
+  margin-top: 6px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gtm-kpi-val.gtm-kpi-ch {
+  font-size: 26px;
+  padding-top: 4px;
+}
+
+.gtm-kpi-sub {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--mut);
+}
+
+.gtm-kpi-foot {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  color: var(--mut);
+  margin-top: 6px;
+}
+
+.gtm-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.gtm-panel {
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  padding: 20px;
+}
+
+.gtm-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.gtm-panel-head strong {
+  font-family: var(--font-ui);
+  font-size: 14.5px;
+  color: var(--tx);
+}
+
+.gtm-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gtm-bar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  margin-bottom: 6px;
+  color: var(--tx-secondary);
+}
+
+.gtm-bar-top strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--tx);
+}
+
+.gtm-track {
+  height: 7px;
+  width: 100%;
+  background: var(--surface-subtle);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+
+.gtm-fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  transition: width 260ms ease;
+}
+
+.gtm-fill.dark { background: var(--tx); }
+.gtm-fill.brand { background: var(--pri); }
+
+.gtm-links-box {
+  background: var(--surface-subtle);
+}
+
+.gtm-link-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gtm-table-tools {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
 @media (max-width: 960px) {
+  .gtm-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gtm-split {
+    grid-template-columns: 1fr;
+  }
   .filter-grid {
     grid-template-columns: 1fr 1fr;
   }

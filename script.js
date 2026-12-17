@@ -3,7 +3,7 @@
    event directory & filters, registration, tickets, organizer workspace, QR scanner. */
 
 const $ = s => document.querySelector(s);
-const KEY = 'campustix_profile', LOCAL_STATE_KEY = 'campustix_state_v1', API = 'api.php', FEE = 0.5;
+const KEY = 'campustix_profile', LOCAL_STATE_KEY = 'campustix_state_v1', REF_KEY = 'campustix_ref_v1', API = 'api.php', FEE = 0.5;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* Uniform 2px-stroke vector icons */
@@ -41,7 +41,9 @@ const ICONS = {
   user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   logIn: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/>',
-  logOut: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>'
+  logOut: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'
 };
 const ic = (name, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
@@ -154,6 +156,7 @@ async function poll() {
 }
 
 async function init() {
+  captureReferral();
   try {
     const d = await (await fetch(API)).json();
     adopt(d);
@@ -180,6 +183,7 @@ async function init() {
   prog.folder = resolved.folder;
   syncHistory(true);
   render();
+  if (tab === 'gtm_admin') loadGtmAdmin();
   setInterval(poll, 2000);
 }
 
@@ -349,6 +353,7 @@ function safeDecode(s) {
 
 function buildHash() {
   if (role === 'p') {
+    if (tab === 'gtm_admin') return '#gtm-admin';
     if (tab === 'login') {
       const base = authUI.mode === 'signup' ? '#signup' : '#login';
       return authUI.role === 'organizer' ? base + '/organizer' : base;
@@ -368,9 +373,10 @@ function buildHash() {
 }
 
 function parseHash(hash) {
-  const raw = String(hash || '').replace(/^#\/?/, '');
+  const raw = String(hash || '').replace(/^#\/?/, '').split('?')[0];
   if (!raw || raw === 'home') return { role: 'p', tab: 'home', eventId: null, folder: null };
   const parts = raw.split('/').map(safeDecode);
+  if (parts[0] === 'gtm-admin') return { role: 'p', tab: 'gtm_admin', eventId: null, folder: null };
   if (parts[0] === 'login' || parts[0] === 'signup') {
     return {
       role: 'p',
@@ -468,6 +474,7 @@ function applyRoute(route, fromPop = false) {
   closeNav();
   if (r.role !== raw.role || r.tab !== raw.tab) syncHistory(true);
   render();
+  if (tab === 'gtm_admin') loadGtmAdmin();
   if (fromPop) window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
@@ -564,6 +571,7 @@ function myTicketsList() {
 
 function currentTitle() {
   if (role === 'p') {
+    if (tab === 'gtm_admin') return 'GTM Sign-ups';
     if (tab === 'login') return authUI.mode === 'signup' ? 'Create Account' : 'Sign In';
     if (tab === 'home') return 'Home';
     if (tab === 'browse') return 'Browse Events';
@@ -650,13 +658,13 @@ function render(fromPoll = false) {
   const pageTitle = currentTitle();
   $('#topbar-title').textContent = pageTitle;
   document.title = pageTitle + ' — CampusTix';
-  $('#top-search-form').style.display = (role === 'p' && tab !== 'login') ? '' : 'none';
+  $('#top-search-form').style.display = (role === 'p' && tab !== 'login' && tab !== 'gtm_admin') ? '' : 'none';
   if ($('#top-search').value !== q && document.activeElement !== $('#top-search')) {
     $('#top-search').value = q;
   }
 
   $('#main').innerHTML = role === 'p'
-    ? (tab === 'login' ? authPage() : tab === 'home' ? landing() : tab === 'browse' ? browse() : tickets())
+    ? (tab === 'gtm_admin' ? gtmAdminPage() : tab === 'login' ? authPage() : tab === 'home' ? landing() : tab === 'browse' ? browse() : tickets())
     : (tab === 'progress' ? progressExplorer() : dash());
 
   if (activeId) {
@@ -760,6 +768,16 @@ function authPage() {
             <div class="field">
               <label for="a_email">Email<span class="req">*</span></label>
               <input id="a_email" type="email" autocomplete="email" placeholder="name@student.ums.edu.my">
+            </div>
+            <div class="field">
+              <label for="a_channel">How did you hear about CampusTix?</label>
+              <select id="a_channel">
+                ${['TikTok', 'WhatsApp', 'Instagram', 'WeChat', 'Campus Walk-Up', 'Friend Referral', 'Direct'].map(ch => {
+                  const sel = (getSavedReferral().channel || 'Direct') === ch ? 'selected' : '';
+                  const lbl = ch === 'Direct' ? 'Direct / Other' : ch;
+                  return `<option value="${ch}" ${sel}>${lbl}</option>`;
+                }).join('')}
+              </select>
             </div>` : `
             <div class="field" style="margin-top:0">
               <label for="a_id">${isOrgPortal ? 'Organizer email' : 'Email or matric number'}<span class="req">*</span></label>
@@ -824,7 +842,9 @@ async function submitAuth() {
         matric: ($('#a_matric')?.value || '').trim(),
         phone: ($('#a_phone')?.value || '').trim(),
         org: ($('#a_org')?.value || '').trim(),
-        inviteCode: ($('#a_invite')?.value || '').trim()
+        inviteCode: ($('#a_invite')?.value || '').trim(),
+        channel: ($('#a_channel')?.value || getSavedReferral().channel || 'Direct').trim(),
+        utmSource: getSavedReferral().raw || ''
       }
     : {
         role: authUI.role,
@@ -2353,6 +2373,318 @@ function checkedInView(r) {
     </div>
   `, 'modal-title'), 320);
   if (navigator.vibrate) navigator.vibrate(120);
+}
+
+/* =========================================================
+   GTM REFERRAL ATTRIBUTION & PRIVATE TEAM DASHBOARD (#gtm-admin)
+   ========================================================= */
+const GTM_CHANNELS = ['TikTok', 'WhatsApp', 'Instagram', 'WeChat', 'Campus Walk-Up', 'Friend Referral', 'Direct'];
+let gtmState = { loading: false, checked: false, authenticated: false, data: null, error: '', q: '', role: 'all', channel: 'all', showLinks: false };
+
+function normalizeRefChannel(raw) {
+  const k = String(raw || '').trim().toLowerCase();
+  if (!k) return 'Direct';
+  const map = {
+    tiktok: 'TikTok', tt: 'TikTok',
+    instagram: 'Instagram', ig: 'Instagram', reels: 'Instagram',
+    whatsapp: 'WhatsApp', wa: 'WhatsApp', ws: 'WhatsApp',
+    wechat: 'WeChat', wc: 'WeChat', weixin: 'WeChat',
+    walkup: 'Campus Walk-Up', 'walk-up': 'Campus Walk-Up', campus: 'Campus Walk-Up', booth: 'Campus Walk-Up', f2f: 'Campus Walk-Up',
+    referral: 'Friend Referral', friend: 'Friend Referral', club: 'Friend Referral',
+    direct: 'Direct'
+  };
+  return map[k] || 'Direct';
+}
+
+function captureReferral() {
+  try {
+    const searchParams = new URLSearchParams(window.location.search || '');
+    const hashQuery = (window.location.hash || '').includes('?') ? window.location.hash.split('?')[1] : '';
+    const hashParams = new URLSearchParams(hashQuery);
+    const raw = (searchParams.get('ref') || searchParams.get('utm_source') || hashParams.get('ref') || hashParams.get('utm_source') || '').trim();
+    if (raw) {
+      localStorage.setItem(REF_KEY, JSON.stringify({ raw, channel: normalizeRefChannel(raw), at: Date.now() }));
+    }
+  } catch (e) {}
+}
+
+function getSavedReferral() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(REF_KEY) || 'null');
+    if (parsed && parsed.channel) return parsed;
+  } catch (e) {}
+  return { raw: '', channel: 'Direct' };
+}
+
+async function loadGtmAdmin(force = false) {
+  if (gtmState.loading && !force) return;
+  gtmState.loading = true;
+  gtmState.error = '';
+  render();
+  try {
+    const sess = await (await fetch(API + '?action=gtm_session')).json();
+    gtmState.checked = true;
+    gtmState.authenticated = !!sess.authenticated;
+    if (gtmState.authenticated) {
+      const res = await fetch(API + '?action=gtm_stats');
+      const data = await res.json();
+      if (!res.ok) {
+        gtmState.authenticated = false;
+        gtmState.error = data.error || 'Could not load dashboard.';
+      } else {
+        gtmState.data = data;
+      }
+    }
+  } catch (e) {
+    gtmState.error = 'Could not connect to CampusTix API.';
+  } finally {
+    gtmState.loading = false;
+    render();
+  }
+}
+
+async function submitGtmUnlock() {
+  const inp = $('#gtm-pin');
+  const errEl = $('#gtm-err');
+  const passcode = (inp?.value || '').trim();
+  if (!passcode) { if (errEl) errEl.textContent = 'Enter your team admin passcode.'; return; }
+  if (errEl) errEl.textContent = '';
+  try {
+    const res = await fetch(API + '?action=gtm_auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      if (errEl) errEl.innerHTML = `${ic('alert', 16)}<span>${esc(data.error || 'Incorrect passcode.')}</span>`;
+      return;
+    }
+    gtmState.authenticated = true;
+    toast('Team GTM dashboard unlocked.');
+    await loadGtmAdmin(true);
+  } catch (e) {
+    if (errEl) errEl.textContent = 'Connection error. Please try again.';
+  }
+}
+
+async function lockGtmAdmin() {
+  try { await fetch(API + '?action=gtm_logout', { method: 'POST' }); } catch (e) {}
+  gtmState.authenticated = false;
+  gtmState.data = null;
+  toast('Dashboard locked.');
+  render();
+}
+
+function setGtmFilter(key, val) {
+  gtmState[key] = val;
+  render();
+}
+
+function copyTrackedLink(refSlug, label) {
+  const base = window.location.origin + window.location.pathname.replace(/index\.html$/, '');
+  const url = `${base}?ref=${encodeURIComponent(refSlug)}#signup`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => toast(`Copied ${label} link!`)).catch(() => prompt('Copy tracked link:', url));
+  } else {
+    prompt('Copy tracked link:', url);
+  }
+}
+
+function gtmAdminPage() {
+  if (!gtmState.authenticated) {
+    return `
+      <div class="auth-wrap">
+        <div class="auth-head">
+          <h1>CampusTix GTM Sign-ups</h1>
+          <p>Private KT34302 Go-To-Market Sprint tracker for the CampusTix team.</p>
+        </div>
+        <div class="auth-card">
+          <form onsubmit="event.preventDefault();submitGtmUnlock()">
+            <div class="field" style="margin-top:0">
+              <label for="gtm-pin">Team admin passcode<span class="req">*</span></label>
+              <div class="pw-wrap">
+                <input id="gtm-pin" type="password" autocomplete="current-password" placeholder="Enter team passcode">
+                <button type="button" class="pw-toggle" aria-pressed="false" onclick="togglePw('gtm-pin', this)">Show</button>
+              </div>
+              <div class="hint">Set <span class="mono">GTM_ADMIN_KEY</span> in Render Environment Variables to customize your team passcode.</div>
+            </div>
+            <div id="gtm-err" class="form-alert" role="alert">${gtmState.error ? `${ic('alert', 16)}<span>${esc(gtmState.error)}</span>` : ''}</div>
+            <button type="submit" class="btn auth-submit">${ic('lock', 15)}<span>Unlock GTM Dashboard</span></button>
+          </form>
+        </div>
+      </div>`;
+  }
+
+  if (gtmState.loading && !gtmState.data) {
+    return `<div class="page-head"><h1>CampusTix GTM Sign-ups</h1><p class="mut">Loading live acquisition stats…</p></div>`;
+  }
+
+  const d = gtmState.data || { goal: 50, total: 0, pct: 0, participants: 0, organizers: 0, topChannel: 'None yet', topChannelCount: 0, byRole: [], byChannel: [], rows: [], storage: 'local' };
+  const isSupa = d.storage === 'supabase';
+  const filtered = (d.rows || []).filter(r => {
+    if (gtmState.role !== 'all' && r.role !== gtmState.role) return false;
+    if (gtmState.channel !== 'all' && r.channel !== gtmState.channel) return false;
+    if (gtmState.q.trim()) {
+      const needle = gtmState.q.trim().toLowerCase();
+      const hay = `${r.name_masked} ${r.email_masked} ${r.matric_masked} ${r.org} ${r.channel} ${r.utm_source}`.toLowerCase();
+      if (!hay.includes(needle)) return false;
+    }
+    return true;
+  });
+
+  const activeChannels = (d.byChannel || []).filter(c => c.count > 0).length;
+  const maxRole = Math.max(1, ...(d.byRole || []).map(x => x.count));
+  const maxCh = Math.max(1, ...(d.byChannel || []).map(x => x.count));
+
+  return `
+    <div class="gtm-wrap">
+      <div class="gtm-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h1>CampusTix GTM Sign-ups</h1>
+            <span class="pill ${isSupa ? 'ok' : 'warn'}">${isSupa ? '● Supabase Live' : 'Local Dev Fallback'}</span>
+          </div>
+          <p class="mut" style="margin:6px 0 0">Live sign-ups by role and acquisition channel. Exported CSV files automatically mask student emails, matric numbers, and phone numbers.</p>
+        </div>
+        <div class="gtm-actions">
+          <button type="button" class="btn ghost sm" onclick="gtmState.showLinks=!gtmState.showLinks;render()">${ic('copy', 14)}<span>Tracked links</span></button>
+          <button type="button" class="btn ghost sm" onclick="loadGtmAdmin(true)">${ic('refresh', 14)}<span>Refresh</span></button>
+          <a class="btn sm" href="${API}?action=gtm_export_csv">${ic('download', 14)}<span>Export Masked CSV</span></a>
+          <button type="button" class="btn ghost sm" onclick="lockGtmAdmin()" title="Lock dashboard">${ic('lock', 14)}<span>Lock</span></button>
+        </div>
+      </div>
+
+      ${d.storageError ? `<div class="auth-notice" role="alert">${ic('alert', 16)}<span>Supabase fetch error: ${esc(d.storageError)}</span></div>` : ''}
+
+      ${gtmState.showLinks ? `
+        <div class="gtm-panel gtm-links-box">
+          <div class="gtm-panel-head">
+            <strong>Tracked Campaign Links (auto-fills referral channel on signup)</strong>
+            <span class="mut" style="font-size:12px">Click any button to copy</span>
+          </div>
+          <div class="gtm-link-chips">
+            ${[
+              ['tiktok', 'TikTok Bio (@campustix)'],
+              ['ig', 'Instagram Bio (@campus_tix)'],
+              ['whatsapp', 'WhatsApp Groups / Status'],
+              ['wechat', 'WeChat Club Outreach'],
+              ['walkup', 'Campus Walk-Up QR'],
+              ['referral', 'Friend / Club Referral']
+            ].map(([slug, lbl]) => `<button type="button" class="btn ghost sm" onclick="copyTrackedLink('${slug}','${lbl}')">${ic('copy', 13)}<span>${lbl}</span></button>`).join('')}
+          </div>
+        </div>` : ''}
+
+      <div class="gtm-kpi-grid">
+        <div class="gtm-kpi">
+          <div class="gtm-kpi-lbl">Total Sign-ups</div>
+          <div class="gtm-kpi-val">${d.total} <span class="gtm-kpi-sub">/ ${d.goal}</span></div>
+          <div class="gtm-kpi-foot">${d.pct}% of First-${d.goal} goal</div>
+        </div>
+        <div class="gtm-kpi">
+          <div class="gtm-kpi-lbl">UMS Students</div>
+          <div class="gtm-kpi-val">${d.participants}</div>
+          <div class="gtm-kpi-foot">Participant accounts</div>
+        </div>
+        <div class="gtm-kpi">
+          <div class="gtm-kpi-lbl">Club Organizers</div>
+          <div class="gtm-kpi-val">${d.organizers}</div>
+          <div class="gtm-kpi-foot">Organizer / Urusetia interest</div>
+        </div>
+        <div class="gtm-kpi">
+          <div class="gtm-kpi-lbl">Top Channel</div>
+          <div class="gtm-kpi-val gtm-kpi-ch">${esc(d.topChannel)}</div>
+          <div class="gtm-kpi-foot">${d.topChannelCount} sign-up${d.topChannelCount === 1 ? '' : 's'}</div>
+        </div>
+      </div>
+
+      <div class="gtm-split">
+        <div class="gtm-panel">
+          <div class="gtm-panel-head">
+            <strong>Breakdown by Role</strong>
+            <span class="pill">${ic('users', 12)} ${d.total} total</span>
+          </div>
+          <div class="gtm-bars">
+            ${(d.byRole || []).map(item => `
+              <div class="gtm-bar-row">
+                <div class="gtm-bar-top">
+                  <span>${esc(item.label)}</span>
+                  <strong>${item.count} (${item.pct}%)</strong>
+                </div>
+                <div class="gtm-track"><div class="gtm-fill dark" style="width:${item.count ? Math.max(4, Math.round((item.count / maxRole) * 100)) : 0}%"></div></div>
+              </div>`).join('')}
+          </div>
+        </div>
+
+        <div class="gtm-panel">
+          <div class="gtm-panel-head">
+            <strong>Breakdown by Referral Channel</strong>
+            <span class="mut" style="font-size:12px">${activeChannels} active channel${activeChannels === 1 ? '' : 's'}</span>
+          </div>
+          <div class="gtm-bars">
+            ${(d.byChannel || []).map(item => `
+              <div class="gtm-bar-row">
+                <div class="gtm-bar-top">
+                  <span>${esc(item.channel)}</span>
+                  <strong>${item.count} (${item.pct}%)</strong>
+                </div>
+                <div class="gtm-track"><div class="gtm-fill brand" style="width:${item.count ? Math.max(4, Math.round((item.count / maxCh) * 100)) : 0}%"></div></div>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="gtm-panel">
+        <div class="gtm-table-tools">
+          <div class="field" style="margin:0;flex:1;min-width:200px">
+            <label for="gtm-q">Search</label>
+            <input id="gtm-q" type="search" value="${esc(gtmState.q)}" placeholder="Search masked name, matric, club, channel…" oninput="setGtmFilter('q', this.value)">
+          </div>
+          <div class="field" style="margin:0;min-width:160px">
+            <label for="gtm-role">Role</label>
+            <select id="gtm-role" onchange="setGtmFilter('role', this.value)">
+              <option value="all" ${gtmState.role === 'all' ? 'selected' : ''}>All roles</option>
+              <option value="participant" ${gtmState.role === 'participant' ? 'selected' : ''}>UMS Student</option>
+              <option value="organizer" ${gtmState.role === 'organizer' ? 'selected' : ''}>Club Organizer</option>
+            </select>
+          </div>
+          <div class="field" style="margin:0;min-width:170px">
+            <label for="gtm-ch">Channel</label>
+            <select id="gtm-ch" onchange="setGtmFilter('channel', this.value)">
+              <option value="all" ${gtmState.channel === 'all' ? 'selected' : ''}>All channels</option>
+              ${GTM_CHANNELS.map(ch => `<option value="${ch}" ${gtmState.channel === ch ? 'selected' : ''}>${ch}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-top:14px">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Time (MYT)</th>
+                <th>Role</th>
+                <th>User (Masked)</th>
+                <th>Matric / Club</th>
+                <th>Phone (Masked)</th>
+                <th>Channel</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.length ? filtered.map(r => `
+                <tr>
+                  <td class="mono">${esc(r.time_myt)}</td>
+                  <td><span class="pill ${r.role === 'organizer' ? 'brand' : 'ok'}">${r.role === 'organizer' ? 'Organizer' : 'Student'}</span></td>
+                  <td><strong>${esc(r.name_masked)}</strong><div class="mut" style="font-size:12px">${esc(r.email_masked)}</div></td>
+                  <td class="mono">${esc(r.role === 'organizer' ? (r.org || 'Club') : (r.matric_masked || '—'))}</td>
+                  <td class="mono">${esc(r.phone_masked || '—')}</td>
+                  <td><span class="pill">${esc(r.channel)}</span></td>
+                </tr>`).join('')
+                : `<tr><td colspan="6" class="mut" style="text-align:center;padding:28px">No sign-ups match your filter yet. Share your tracked links to start filling your First-50 tracker!</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
 }
 
 init();

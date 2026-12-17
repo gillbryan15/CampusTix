@@ -1,5 +1,5 @@
 # Block direct browser access to local JSON stores, dotfiles, and Docker config
-<FilesMatch "(^(data|users)\.json$|^\.|^Dockerfile$)">
+<FilesMatch "(^(data|users|gtm_signups)\.json$|^\.|^Dockerfile$)">
     Require all denied
 </FilesMatch>
 
