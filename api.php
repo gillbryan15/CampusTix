@@ -92,12 +92,18 @@ function supabaseHttp(string $method, string $path, ?array $body = null, array $
     if (!$cfg['enabled']) return ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'Supabase not configured'];
 
     $endpoint = $cfg['url'] . $path;
-    $headers = array_merge([
+    $isNewKeyFormat = str_starts_with($cfg['key'], 'sb_secret_') || str_starts_with($cfg['key'], 'sb_publishable_');
+    $baseHeaders = [
         'apikey: ' . $cfg['key'],
-        'Authorization: Bearer ' . $cfg['key'],
         'Content-Type: application/json',
         'Accept: application/json',
-    ], $extraHeaders);
+    ];
+    // New sb_secret_* keys are non-JWT and must ONLY be sent in the `apikey` header;
+    // legacy JWT service_role keys require `Authorization: Bearer ...` as well.
+    if (!$isNewKeyFormat) {
+        $baseHeaders[] = 'Authorization: Bearer ' . $cfg['key'];
+    }
+    $headers = array_merge($baseHeaders, $extraHeaders);
 
     $payload = $body !== null ? json_encode($body) : null;
 
