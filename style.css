@@ -163,10 +163,23 @@ button, input, select, textarea {
   flex-shrink: 0;
 }
 
+.brand-logo-img {
+  width: 34px;
+  height: 34px;
+  display: block;
+  flex-shrink: 0;
+}
+
 .logo {
-  font-size: 21px;
+  font-family: var(--font-serif);
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+.logo-accent {
+  color: var(--pri);
 }
 
 .nav-close {
